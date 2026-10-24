@@ -112,7 +112,8 @@ function renderAssets() {
     state.selectedAssetIds = [];
     list.innerHTML = '<div class="asset-empty"><div class="asset-empty-icon">🗂️</div>' +
       '<div>当前对话还没有生成图表</div>' +
-      '<div class="asset-empty-sub">发送需求后，生成的图表和优化版本会出现在这里</div></div>';
+      '<div class="asset-empty-sub">发送需求后，生成的图表和优化版本会出现在这里</div>' +
+      '<button type="button" class="btn btn-primary asset-empty-btn" onclick="focusPromptInput()">去描述需求</button></div>';
     renderAssetBatchBar();
     return;
   }
@@ -129,7 +130,11 @@ function renderAssets() {
     state.selectedAssetIds = [];
     list.innerHTML = '<div class="asset-empty"><div class="asset-empty-icon">🗂️</div>' +
       '<div>这个对话还没有图表资产</div>' +
-      '<div class="asset-empty-sub">任务完成后点击右上角刷新，或重新发送需求</div></div>';
+      '<div class="asset-empty-sub">任务完成后点击刷新，或重新发送需求</div>' +
+      '<div class="asset-empty-actions">' +
+        '<button type="button" class="btn btn-ghost" onclick="refreshAssets()">刷新</button>' +
+        '<button type="button" class="btn btn-primary" onclick="focusPromptInput()">去描述需求</button>' +
+      '</div></div>';
     renderAssetBatchBar();
     return;
   }

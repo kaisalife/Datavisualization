@@ -29,6 +29,32 @@ function displayUserPrompt(text) {
   return '🧩 使用技能：' + match[1] + (rest ? '\n' + rest : '');
 }
 
+// 用户请求气泡（发送 / 重试共用）：文件列表保留数据库对象，展示成 🗄️ 标签
+function appendUserRequestMessage(text, files) {
+  hideWelcome();
+  const list = Array.isArray(files) ? files : [];
+  const userMsg = document.createElement('div');
+  userMsg.className = 'msg user';
+  const content = document.createElement('div');
+  content.className = 'msg-content';
+  content.innerHTML = '<div class="msg-name">你</div><div class="msg-bubble"></div>';
+  const bubble = content.querySelector('.msg-bubble');
+  if (bubble) bubble.textContent = text || '';
+  if (list.length > 0) {
+    const fileHtml = '<div class="msg-files">' + list.map(f => {
+      const isObj = typeof f === 'object';
+      const name = isObj ? (f.name || '数据源') : (String(f).split(/[\\/]/).pop() || f);
+      const icon = isObj && f.isDb ? '🗄️' : (isObj && f.isApi ? '🌐' : '📄');
+      return '<div class="msg-file">' + icon + ' ' + escHtml(name) + '</div>';
+    }).join('') + '</div>';
+    content.insertAdjacentHTML('beforeend', fileHtml);
+  }
+  userMsg.innerHTML = '<div class="msg-avatar user">K</div>';
+  userMsg.appendChild(content);
+  document.getElementById('chatInner').appendChild(userMsg);
+  return userMsg;
+}
+
 function appendMessage(role, content, kind) {
   const area = document.getElementById('chatInner');
   const msg = document.createElement('div');
@@ -115,8 +141,9 @@ function buildAiTaskMessage(text) {
     '<div class="error-panel" style="display:none"></div>' +
     '<div class="error-summary" style="display:none"></div>' +
     '<div class="msg-actions">' +
-      '<button class="msg-action-btn" onclick="copyActiveLogs()">复制日志</button>' +
-      '<button class="msg-action-btn" onclick="regenerate()">重新生成</button>' +
+      '<button type="button" class="msg-action-btn" onclick="retryLastRequest()" data-tip="用同样的数据源和需求重新提交一次">重试</button>' +
+      '<button type="button" class="msg-action-btn" onclick="restoreLastRequest()" data-tip="把上一次需求和数据源放回输入框，改完再发送">修改需求</button>' +
+      '<button type="button" class="msg-action-btn" onclick="copyActiveLogs()">复制日志</button>' +
     '</div>';
   content.querySelector('.msg-bubble').textContent = text || '正在为你生成图表，首先对数据进行质量检查和清洗，然后基于数据特征生成可视化方案。';
   msg.innerHTML = '<div class="msg-avatar ai">📊</div>';
@@ -169,5 +196,5 @@ function copyLastCharts() {
 }
 
 function regenerate() {
-  window.app.showToast('请重新发送需求以重新生成', 'info');
+  retryLastRequest();
 }

@@ -180,8 +180,10 @@ window.app = {
       if (typing) typing.style.display = 'none';
       const summary = state.activeTaskEl.querySelector('.task-summary');
       if (summary) {
-        summary.textContent = err;
+        summary.textContent = String(err || '任务失败') +
+          '\n可点下方“重试”原样再试，或“修改需求”调整后发送。';
         summary.style.color = 'var(--error)';
+        summary.style.whiteSpace = 'pre-wrap';
       }
     } else {
       appendMessage('assistant', err, 'text');
@@ -236,6 +238,7 @@ window.app = {
 
   setFileChips(jsonStr) {
     try { state.files = JSON.parse(jsonStr); } catch(e) { state.files = []; }
+    if (!Array.isArray(state.files)) state.files = [];
     renderFileChips();
   },
 
@@ -253,6 +256,7 @@ window.app = {
       tabCode.classList.remove('active');
       input.placeholder = '描述你想要的图表，按 Enter 发送...';
     }
+    if (typeof updateDataSourceHints === 'function') updateDataSourceHints();
   },
 
   showSettings(jsonStr) {
@@ -262,6 +266,9 @@ window.app = {
     const alreadyOpen = !!(modal && modal.classList.contains('show'));
     if (!alreadyOpen) rememberOverlayFocus();
     renderSettings(cfg);
+    if (state.backendOnline !== null) {
+      window.app.setBackendStatus(state.backendOnline, state.backendMessage);
+    }
     if (modal) modal.classList.add('show');
     if (!alreadyOpen) {
       setTimeout(() => {
@@ -307,11 +314,49 @@ window.app = {
     document.getElementById('status-bar').textContent = text;
   },
 
+  // 后端连接状态：头部小圆点 + 设置页「连接与保存」卡片同步更新。
+  // 未连接时给出可操作提示（点状态重新检查，或进设置改地址 / API Key）。
+  setBackendStatus(ok, message) {
+    state.backendOnline = !!ok;
+    state.backendMessage = message || '';
+    const el = document.getElementById('backendStatus');
+    const text = document.getElementById('backendStatusText');
+    if (el) {
+      el.classList.remove('checking', 'ok', 'offline');
+      el.classList.add(ok ? 'ok' : 'offline');
+      const tip = ok
+        ? '后端服务可用，点击重新检查'
+        : '后端未连接：' + (message || '请检查服务地址和 API Key') + '；点击重新检查，或打开设置修改';
+      el.setAttribute('data-tip', tip);
+      el.setAttribute('aria-label', ok ? '后端服务正常' : '后端服务未连接');
+    }
+    if (text) text.textContent = ok ? '服务正常' : '服务未连接';
+    const dot = document.getElementById('settingsStatusDot');
+    if (dot) {
+      dot.classList.toggle('offline', !ok);
+      dot.classList.toggle('ok', !!ok);
+      const card = dot.closest ? dot.closest('.settings-status-card') : null;
+      const sub = card ? card.querySelector('.settings-status-sub') : null;
+      if (sub) {
+        sub.textContent = ok
+          ? '后端服务可用；模型和数据库配置在增删改时已即时保存。'
+          : '后端服务未连接：' + (message || '请检查服务连接后重试') + '。请检查地址 / API Key 并保存设置。';
+      }
+    }
+  },
+
   setDbConfigs(jsonStr) {
     try { state.dbConfigs = JSON.parse(jsonStr); } catch(e) { state.dbConfigs = []; }
+    if (!Array.isArray(state.dbConfigs)) state.dbConfigs = [];
     if (typeof editingDbId !== 'undefined') editingDbId = null;
     const ids = state.dbConfigs.map(db => db && db.id).filter(Boolean);
     state.selectedDbIds = (state.selectedDbIds || []).filter(id => ids.indexOf(id) >= 0);
+    // 当前选中的数据源被删除后，不能留下一个“看不见但仍在发送”的 dbConfig
+    if (state.selectedDb && !state.dbConfigs.some(db => db && db.name === state.selectedDb)) {
+      state.selectedDb = null;
+      state.files = (state.files || []).filter(f => !(f && typeof f === 'object' && f.isDb));
+      if (typeof renderFileChips === 'function') renderFileChips();
+    }
     if (typeof renderDbList === 'function') renderDbList();
   },
 
@@ -401,7 +446,35 @@ window.app = {
     state.activeLogs = [];
     _pendingLogs = [];
     state.activeSkill = null;
+    state.lastPreview = null;
+    // 历史对话只还原消息和资产；当前输入区的数据源属于上一个对话，不能带进来
+    state.files = [];
+    state.selectedDb = null;
+    state.apiConfig = null;
+    // 还原上一次请求的轻量快照，让历史任务的“重试 / 修改需求”仍然可用。
+    const restoredFiles = Array.isArray(d.file_paths) ? d.file_paths.slice() : [];
+    const restoredDisplay = restoredFiles.slice();
+    if (d.db_config) restoredDisplay.push({ name: d.db_config, isDb: true });
+    state.lastFiles = restoredDisplay;
+    const restoredBase = typeof displayUserPrompt === 'function' ? displayUserPrompt(d.user_prompt) : d.user_prompt;
+    state.lastRequest = d.user_prompt ? {
+      kind: 'chart',
+      // 输入框只放业务需求；技能指令仍保留在 prompt 里供“重试”原样提交
+      basePrompt: String(restoredBase || '').replace(/^🧩 使用技能：[^\n]*\n?/, ''),
+      prompt: d.user_prompt,
+      files: restoredFiles.slice(),
+      displayFiles: restoredDisplay,
+      vizMode: d.viz_mode || state.vizMode,
+      multiTable: false,
+      dbConfig: d.db_config || null,
+      apiConfig: null,
+      config: null,
+      activeSkill: null,
+      optimizeChartId: null,
+      optimizeTitle: null,
+    } : null;
     if (typeof renderSkillChip === 'function') renderSkillChip();
+    if (typeof renderFileChips === 'function') renderFileChips();
     if (typeof hideChatCommandMenu === 'function') hideChatCommandMenu();
     state.conversationId = d.conversation_id || null;
     state.assets = [];

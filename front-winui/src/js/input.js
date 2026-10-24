@@ -1,11 +1,61 @@
 // ===== 输入框与发送逻辑 =====
+
+// 首页示例卡：先把示例需求填好，再引导用户完成“选数据”这一步。
+// 之前只填提示词不选文件，用户按 Enter 会直接撞上“请先选择数据”的后端错误。
 function useSuggestion(type) {
-  const prompts = { csv: '分析这份销售数据，按季度生成趋势折线图', excel: '对比多个 Excel 表格的产品类别表现', db: '连接数据库，分析用户注册趋势', pdf: '从 PDF 报表中提取表格数据并可视化' };
+  const presets = {
+    csv: { prompt: '分析这份销售数据，按季度生成趋势折线图', source: 'file' },
+    excel: { prompt: '对比多个 Excel 表格的产品类别表现', source: 'file' },
+    db: { prompt: '连接数据库，分析用户注册趋势', source: 'db' },
+    pdf: { prompt: '从 PDF 报表中提取表格数据并可视化', source: 'file' },
+  };
+  const preset = presets[type] || { prompt: '', source: 'file' };
   const input = document.getElementById('prompt-input');
   hideChatCommandMenu();
-  input.value = prompts[type] || '';
-  autoResize(input);
+  if (input) {
+    input.value = preset.prompt;
+    autoResize(input);
+  }
+  if (preset.source === 'db') {
+    showDbSelector();
+    window.app.showToast('先选择一个数据库连接，选好后按 Enter 发送', 'info');
+  } else if (!_hasDataSource()) {
+    pickDataFile();
+    window.app.showToast('先选择数据文件，选好后按 Enter 发送', 'info');
+  } else {
+    window.app.showToast('数据已就绪，按 Enter 生成图表', 'success');
+  }
+  if (input) input.focus();
+}
+
+function _hasDataSource() {
+  return (state.files || []).some(f => typeof f === 'string' || (f && f.isDb)) ||
+    !!state.selectedDb || !!state.apiConfig;
+}
+
+// 发送前拦住“没选数据就发需求”的高频错误，并高亮可用的数据入口。
+// 输入内容保留，用户添加文件后可以直接再按 Enter，不用重打一遍。
+let _dataAttentionTimer = null;
+function highlightDataSource() {
+  const buttons = document.querySelectorAll('.input-action-btn[data-action="attach"], .input-action-btn[data-action="db"], .input-action-btn[data-action="api"]');
+  buttons.forEach(btn => btn.classList.add('attention'));
+  clearTimeout(_dataAttentionTimer);
+  _dataAttentionTimer = setTimeout(() => {
+    buttons.forEach(btn => btn.classList.remove('attention'));
+  }, 1800);
+}
+
+function _warnMissingDataSource() {
+  window.app.showToast('请先添加数据：点输入框右侧的附件按钮、连接数据库，或把文件拖进窗口', 'info');
+  highlightDataSource();
+  focusPromptInput();
+}
+
+function focusPromptInput() {
+  const input = document.getElementById('prompt-input');
+  if (!input) return;
   input.focus();
+  input.scrollIntoView({ block: 'nearest' });
 }
 
 // ===== 聊天命令：输入 / 打开命令菜单，/skill 打开技能选择器 =====
@@ -190,6 +240,7 @@ function setOptimizeTarget(chartId, title) {
   state.optimizeTarget = { chartId: chartId, title: title || chartId };
   clearActiveSkill();
   renderOptimizeChip();
+  if (typeof updateDataSourceHints === 'function') updateDataSourceHints();
   const input = document.getElementById('prompt-input');
   if (input) {
     input.value = '优化“' + (title || chartId) + '”：';
@@ -202,6 +253,7 @@ function setOptimizeTarget(chartId, title) {
 function clearOptimizeTarget() {
   state.optimizeTarget = null;
   renderOptimizeChip();
+  if (typeof updateDataSourceHints === 'function') updateDataSourceHints();
 }
 
 function renderOptimizeChip() {
@@ -239,51 +291,136 @@ function sendPrompt() {
   }
   const optimizeTarget = state.optimizeTarget;
   const activeSkill = state.activeSkill;
+  // 图表任务必须有数据源。这里先拦住，保留输入内容并高亮附件/数据库/API 入口；
+  // 不要让用户先看到自己的消息、再从后端收到一句“请先选择数据”。
+  if (!optimizeTarget && state.mode !== 'code' && !_hasDataSource()) {
+    _warnMissingDataSource();
+    return;
+  }
   if (optimizeTarget) clearOptimizeTarget();
   const prompt = activeSkill ? _skillPromptDirective(activeSkill) + basePrompt : basePrompt;
   const filesToSend = state.files.filter(f => typeof f === 'string');
+  const displayFiles = state.files.map(f => (typeof f === 'object' ? { ...f } : f));
+  if (state.apiConfig && !displayFiles.some(f => f && typeof f === 'object' && f.isApi)) {
+    displayFiles.push({ name: 'API 数据源', isApi: true });
+  }
   // 保留本次输入的数据源，供“补充说明并重试”恢复，不必重新选文件
   state.lastFiles = state.files.map(f => (typeof f === 'object' ? { ...f } : f));
-  // 渲染用户消息（含文件标签）
-  hideWelcome();
-  const userMsg = document.createElement('div');
-  userMsg.className = 'msg user';
-  let fileHtml = '';
-  if (state.files.length > 0) {
-    fileHtml = '<div class="msg-files">' + state.files.map(f => {
-      const isObj = typeof f === 'object';
-      const name = isObj ? f.name : (f.split(/[\\/]/).pop() || f);
-      const icon = isObj && f.isDb ? '🗄️' : '📄';
-      return '<div class="msg-file">' + icon + ' ' + escHtml(name) + '</div>';
-    }).join('') + '</div>';
-  }
-  const content = document.createElement('div');
-  content.className = 'msg-content';
+  // 记录最近一次提交：失败后可原样重试，或恢复到输入框修改
+  state.lastRequest = {
+    kind: optimizeTarget ? 'optimize' : (state.mode === 'code' ? 'code' : 'chart'),
+    basePrompt: basePrompt,
+    prompt: prompt,
+    files: filesToSend.slice(),
+    displayFiles: displayFiles,
+    vizMode: state.vizMode,
+    multiTable: state.multiTable,
+    dbConfig: state.selectedDb || null,
+    apiConfig: state.apiConfig ? { ...state.apiConfig } : null,
+    config: state.config || null,
+    activeSkill: activeSkill ? { ...activeSkill } : null,
+    optimizeChartId: optimizeTarget ? optimizeTarget.chartId : null,
+    optimizeTitle: optimizeTarget ? optimizeTarget.title : null,
+  };
   let bubbleText;
   if (optimizeTarget) bubbleText = '🛠 优化《' + optimizeTarget.title + '》：' + basePrompt;
   else if (activeSkill) bubbleText = '🧩 使用技能：' + activeSkill.title + '\n' + basePrompt;
   else bubbleText = basePrompt;
-  content.innerHTML = '<div class="msg-name">你</div><div class="msg-bubble"></div>' + fileHtml;
-  content.querySelector('.msg-bubble').textContent = bubbleText;
-  userMsg.innerHTML = '<div class="msg-avatar user">K</div>';
-  userMsg.appendChild(content);
-  document.getElementById('chatInner').appendChild(userMsg);
+  appendUserRequestMessage(bubbleText, displayFiles);
   // 清空输入、技能和文件
   input.value = '';
   input.style.height = 'auto';
   state.files = [];
+  state.selectedDb = null;
+  state.apiConfig = null;
   state.activeSkill = null;
   renderSkillChip();
   renderFileChips();
   // 发送到 Rust
-  if (optimizeTarget) {
-    sendToRust('optimizeChart', { chartId: optimizeTarget.chartId, prompt: prompt });
-  } else if (state.mode === 'code') {
-    sendToRust('completeCode', { prompt: prompt, files: filesToSend });
-  } else {
-    sendToRust('sendPrompt', { prompt: prompt, files: filesToSend, vizMode: state.vizMode, multiTable: state.multiTable, dbConfig: state.selectedDb, apiConfig: state.apiConfig || null, config: state.config || null });
-  }
+  _dispatchRequest(state.lastRequest);
   scrollToBottom({ force: true });
+}
+
+// 把一次请求交给 Rust；重试时复用同一份 payload，避免界面和数据源状态漂移。
+function _dispatchRequest(req) {
+  if (!req) return;
+  if (req.kind === 'optimize') {
+    sendToRust('optimizeChart', { chartId: req.optimizeChartId, prompt: req.prompt });
+  } else if (req.kind === 'code') {
+    sendToRust('completeCode', { prompt: req.prompt, files: req.files || [] });
+  } else {
+    sendToRust('sendPrompt', {
+      prompt: req.prompt,
+      files: req.files || [],
+      vizMode: req.vizMode,
+      multiTable: req.multiTable,
+      dbConfig: req.dbConfig || null,
+      apiConfig: req.apiConfig || null,
+      config: req.config || null,
+    });
+  }
+}
+
+function retryLastRequest() {
+  const req = state.lastRequest;
+  if (!req) {
+    window.app.showToast('没有可重试的请求，请重新输入需求', 'info');
+    return;
+  }
+  if (state.isGenerating) {
+    window.app.showToast('正在生成图表，请等待当前任务完成', 'info');
+    return;
+  }
+  const bubbleText = req.kind === 'optimize'
+    ? '🛠 重试优化《' + (req.optimizeTitle || '图表') + '》：' + req.basePrompt
+    : (req.activeSkill ? '🧩 使用技能：' + req.activeSkill.title + '\n' + req.basePrompt : req.basePrompt);
+  appendUserRequestMessage(bubbleText, req.displayFiles || []);
+  _dispatchRequest(req);
+  scrollToBottom({ force: true });
+}
+
+// 恢复最近一次请求的数据源（文件 / 数据库 / API），供“修改需求”和上下文卡片复用。
+function restoreLastDataSources() {
+  const req = state.lastRequest;
+  if (!req) return false;
+  state.files = (req.displayFiles || [])
+    .filter(f => !(f && typeof f === 'object' && f.isApi))
+    .map(f => (typeof f === 'object' ? { ...f } : f));
+  state.selectedDb = req.dbConfig || null;
+  state.apiConfig = req.apiConfig ? { ...req.apiConfig } : null;
+  renderFileChips();
+  return true;
+}
+
+// 失败恢复：把上一次需求和数据源放回输入框，用户改完再发；不会自动提交。
+function restoreLastRequest() {
+  const req = state.lastRequest;
+  if (!req) {
+    window.app.showToast('没有可恢复的请求，请重新输入需求', 'info');
+    return;
+  }
+  if (state.isGenerating) {
+    window.app.showToast('正在生成图表，请等待当前任务完成', 'info');
+    return;
+  }
+  restoreLastDataSources();
+  state.activeSkill = req.activeSkill ? { ...req.activeSkill } : null;
+  if (req.kind === 'optimize' && req.optimizeChartId) {
+    state.optimizeTarget = { chartId: req.optimizeChartId, title: req.optimizeTitle || '图表' };
+  } else {
+    state.optimizeTarget = null;
+  }
+  renderOptimizeChip();
+  renderSkillChip();
+  renderFileChips();
+  const input = document.getElementById('prompt-input');
+  if (input) {
+    input.value = req.basePrompt || '';
+    autoResize(input);
+    input.focus();
+    input.scrollIntoView({ block: 'nearest' });
+  }
+  window.app.showToast('已恢复到输入框，修改后按 Enter 重新发送', 'info');
 }
 
 function cancelTask() { sendToRust('cancelTask', {}); }
@@ -291,6 +428,8 @@ function cancelTask() { sendToRust('cancelTask', {}); }
 function newChat() {
   state.files = [];
   state.lastFiles = [];
+  state.lastRequest = null;
+  state.lastPreview = null;
   state.selectedDb = null;
   state.apiConfig = null;
   state.optimizeTarget = null;

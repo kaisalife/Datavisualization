@@ -261,7 +261,9 @@ function renderContextCards(container, cards, options) {
       action.addEventListener('click', () => {
         const input = document.getElementById('prompt-input');
         if (!input) return;
-        if (state.lastFiles && state.lastFiles.length > 0) {
+        if (typeof restoreLastDataSources === 'function' && restoreLastDataSources()) {
+          // 已恢复文件 / 数据库 / API 三类数据源
+        } else if (state.lastFiles && state.lastFiles.length > 0) {
           state.files = state.lastFiles.map(f => (typeof f === 'object' ? { ...f } : f));
           if (typeof renderFileChips === 'function') renderFileChips();
         }

@@ -111,6 +111,15 @@ impl MainModel {
         ));
     }
 
+    /// 批量添加本地文件（拖拽落盘后一次回传，避免多个 toast / 多次重绘）
+    pub(crate) fn js_add_files(&mut self, paths: &[String]) {
+        let json = serde_json::to_string(paths).unwrap_or_else(|_| "[]".to_string());
+        self.js(&format!(
+            "window.app.addDroppedFiles('{}')",
+            Self::js_escape(&json)
+        ));
+    }
+
     /// 设置模式（chat / code）
     pub(crate) fn js_set_mode(&mut self, mode: &str) {
         self.js(&format!(
@@ -261,6 +270,15 @@ impl MainModel {
         self.js(&format!(
             "window.app.setStatus('{}')",
             Self::js_escape(text)
+        ));
+    }
+
+    /// 后端连接状态（头部状态胶囊 + 设置页卡片）
+    pub(crate) fn js_set_backend_status(&mut self, ok: bool, message: &str) {
+        self.js(&format!(
+            "window.app.setBackendStatus({}, '{}')",
+            if ok { "true" } else { "false" },
+            Self::js_escape(message)
         ));
     }
 

@@ -38,6 +38,10 @@ const state = {
   assetsLoading: false,
   activeSkill: null,      // 本次对话已加载的技能 {name,title,description,...}
   optimizeTarget: null,   // 二次优化目标 {chartId, title}
+  lastRequest: null,      // 最近一次提交（失败后可原样重试 / 恢复到输入框）
+  lastPreview: null,      // 最近一次数据预览 {profile, sessionId}
+  backendOnline: null,    // null=检查中，true=可用，false=不可用
+  backendMessage: '',     // 最近一次连接失败原因（设置页重新渲染时复用）
   followTail: true,       // 聊天区是否跟随最新内容（用户上滑阅读时为 false）
   unread: 0,              // 未读新内容条数（上滑时累积，用于“回到最新”角标）
   autoOpenLogs: true,     // 本任务是否自动展开 Agent 日志（历史恢复 / 已完成的默认收起）

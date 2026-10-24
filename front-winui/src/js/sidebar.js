@@ -23,7 +23,7 @@ function renderConversations(filter) {
   const container = document.getElementById('convList');
   if (list.length === 0) {
     state.convVisibleIds = [];
-    container.innerHTML = '<div style="text-align:center;color:var(--text-secondary);padding:20px;font-size:12px">暂无历史记录</div>';
+    container.innerHTML = '<div class="files-empty"><div>暂无历史记录</div><button type="button" class="btn btn-primary files-empty-btn" onclick="newChat()">开始新对话</button></div>';
     updateConvManageButton();
     return;
   }
@@ -152,9 +152,18 @@ function _updateSelectBarCount() {
 const filterConversations = debounce(function (v) { renderConversations(v); }, 120);
 function loadConv(id) { sendToRust('viewDetail', { conversationId: id }); }
 function deleteConv(id) { sendToRust('deleteConversation', { conversationId: id }); }
-function editConvPrompt(id, oldPrompt) {
-  const np = prompt('修改提示词后可重新提交:', oldPrompt || '');
-  if (np !== null && np.trim()) sendToRust('updatePrompt', { conversationId: id, prompt: np });
+async function editConvPrompt(id, oldPrompt) {
+  const np = await showPromptDialog({
+    title: '修改对话提示词',
+    subtitle: '只更新这条历史对话的记录；需要重新生成时请回到输入框提交。',
+    value: oldPrompt || '',
+    placeholder: '输入新的提示词',
+    confirmText: '保存提示词',
+  });
+  if (np !== null && np.trim()) {
+    sendToRust('updatePrompt', { conversationId: id, prompt: np.trim() });
+    window.app.showToast('提示词已更新', 'success');
+  }
 }
 
 // ===== 对话数量清理提醒 =====
@@ -337,7 +346,7 @@ function renderFileTree(filter) {
     state.fileVisiblePaths = [];
     state.fileSelectMode = false;
     state.selectedFilePaths = [];
-    container.innerHTML = '<div class="files-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><div>打开项目文件夹<br>浏览数据文件</div></div>';
+    container.innerHTML = '<div class="files-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><div>打开项目文件夹<br>浏览数据文件</div><button type="button" class="btn btn-primary files-empty-btn" onclick="sendToRust(\'openFolder\',{})">打开项目文件夹</button></div>';
     renderFileBatchBar();
     return;
   }
@@ -512,6 +521,8 @@ function addFileFromExplorer(path) {
 // ===== 文件标签 =====
 function renderFileChips() {
   const container = document.getElementById('fileChips');
+  if (!container) return;
+  if (!Array.isArray(state.files)) state.files = [];
   container.innerHTML = '';
   state.files.forEach((item, idx) => {
     const isObj = typeof item === 'object';
@@ -531,7 +542,11 @@ function renderFileChips() {
     remove.textContent = '✕';
     remove.setAttribute('data-tip', '从对话移除');
     remove.setAttribute('aria-label', '移除文件 ' + name);
-    remove.onclick = function() { state.files.splice(idx, 1); renderFileChips(); };
+    remove.onclick = function() {
+      state.files.splice(idx, 1);
+      if (isDb) state.selectedDb = null;
+      renderFileChips();
+    };
     chip.appendChild(icon);
     chip.appendChild(nameEl);
     chip.appendChild(remove);
@@ -558,6 +573,25 @@ function renderFileChips() {
     chip.appendChild(remove);
     container.appendChild(chip);
   }
+  updateDataSourceHints();
+}
+
+// 输入区/欢迎页的数据源提示：让“还没选数据”和“已就绪”一眼可见。
+function updateDataSourceHints() {
+  const count = (state.files || []).length + (state.apiConfig ? 1 : 0);
+  const ready = count > 0;
+  const inputHint = document.getElementById('inputSourceHint');
+  if (inputHint) {
+    const notNeeded = state.mode === 'code' || !!state.optimizeTarget;
+    inputHint.style.display = (ready || notNeeded) ? 'none' : 'block';
+  }
+  const welcomeHint = document.getElementById('welcomeDataHint');
+  if (welcomeHint) {
+    welcomeHint.textContent = ready
+      ? '已添加 ' + count + ' 个数据源 · 输入需求后按 Enter 生成图表'
+      : '还没有数据源 · 也可以把文件直接拖进窗口';
+    welcomeHint.classList.toggle('ready', ready);
+  }
 }
 
 // ===== 数据库选择弹窗 =====
@@ -582,6 +616,8 @@ function selectDb(name) {
   const db = state.dbConfigs.find(d => d.name === name);
   if (!db) return;
   state.selectedDb = name;
+  // 同一时间只保留一个数据库数据源，重复选择时替换旧标签而不是叠加
+  state.files = state.files.filter(f => !(f && typeof f === 'object' && f.isDb));
   state.files.push({ name: db.name, isDb: true });
   renderFileChips();
   window.app.showToast('已选择数据库: ' + db.name, 'success');

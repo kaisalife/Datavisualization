@@ -210,8 +210,72 @@ function settleConfirm(value) {
 function acceptConfirm() { settleConfirm(true); }
 function cancelConfirm() { settleConfirm(false); }
 
+// ---- 通用单行/多行输入弹窗：替代原生 prompt()，保持统一外观与键盘行为 ----
+let _promptResolve = null;
+
+function showPromptDialog(options) {
+  const modal = document.getElementById('promptModal');
+  const opts = Object.assign({
+    title: '修改提示词',
+    subtitle: '修改后不会自动重新生成',
+    value: '',
+    placeholder: '',
+    hint: 'Ctrl+Enter 保存，Esc 取消',
+    confirmText: '保存',
+  }, options || {});
+  if (!modal) return Promise.resolve(window.prompt(opts.title, opts.value));
+
+  if (_promptResolve) settlePromptDialog(null);
+  const title = document.getElementById('promptDialogTitle');
+  const sub = document.getElementById('promptDialogSub');
+  const input = document.getElementById('promptDialogInput');
+  const hint = document.getElementById('promptDialogHint');
+  const ok = document.getElementById('promptDialogOk');
+  if (title) title.textContent = opts.title;
+  if (sub) sub.textContent = opts.subtitle;
+  if (input) {
+    input.value = opts.value || '';
+    input.placeholder = opts.placeholder || '';
+  }
+  if (hint) hint.textContent = opts.hint;
+  if (ok) ok.textContent = opts.confirmText || '保存';
+
+  rememberOverlayFocus();
+  modal.classList.add('show');
+  setTimeout(() => {
+    if (!input) return;
+    input.focus();
+    input.select();
+  }, 20);
+  return new Promise(resolve => { _promptResolve = resolve; });
+}
+
+function settlePromptDialog(value) {
+  const modal = document.getElementById('promptModal');
+  const wasOpen = !!(modal && modal.classList.contains('show')) || !!_promptResolve;
+  if (modal) modal.classList.remove('show');
+  const resolve = _promptResolve;
+  _promptResolve = null;
+  if (!wasOpen) return;
+  restoreOverlayFocus();
+  if (resolve) resolve(value);
+}
+
+function acceptPromptDialog() {
+  const input = document.getElementById('promptDialogInput');
+  const value = input ? input.value.trim() : '';
+  if (!value) {
+    if (input) input.focus();
+    if (window.app && window.app.showToast) window.app.showToast('内容不能为空', 'info');
+    return;
+  }
+  settlePromptDialog(value);
+}
+
+function cancelPromptDialog() { settlePromptDialog(null); }
+
 function _topmostOverlayEl() {
-  const ids = ['confirmModal', 'skillPickerModal', 'skillManagerModal', 'chartViewer', 'dataPreviewModal', 'settingsModal', 'dbSelectorModal', 'apiConfigModal'];
+  const ids = ['confirmModal', 'promptModal', 'skillPickerModal', 'skillManagerModal', 'chartViewer', 'dataPreviewModal', 'settingsModal', 'dbSelectorModal', 'apiConfigModal'];
   for (const id of ids) {
     const el = document.getElementById(id);
     if (!el) continue;
@@ -237,6 +301,7 @@ function _overlayVisible(id) {
 
 function closeTopmostOverlay() {
   if (_overlayVisible('confirmModal')) return cancelConfirm(), true;
+  if (_overlayVisible('promptModal')) return cancelPromptDialog(), true;
   if (_overlayVisible('skillPickerModal') && typeof closeSkillPicker === 'function') return closeSkillPicker(), true;
   if (_overlayVisible('skillManagerModal') && typeof closeSkillManager === 'function') return closeSkillManager(), true;
   if (_overlayVisible('chartViewer') && typeof closeChartViewer === 'function') return closeChartViewer(), true;
@@ -274,6 +339,11 @@ document.addEventListener('keydown', e => {
       e.preventDefault();
       first.focus();
     }
+    return;
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && _overlayVisible('promptModal')) {
+    e.preventDefault();
+    acceptPromptDialog();
     return;
   }
   // 弹窗内 Ctrl/Cmd+S：保存当前设置或技能（确认框打开时不穿透到下层）
@@ -452,16 +522,141 @@ document.addEventListener('keydown', e => {
   }
 });
 
+// ===== 数据文件入口 =====
+
+// 打开系统文件选择框；聊天模式支持多选（Excel 多表对比、批量图片/PDF）
+function pickDataFile() {
+  if (state.isGenerating) {
+    window.app.showToast('正在生成图表，请完成后再添加文件', 'info');
+    return;
+  }
+  sendToRust('attachFile', {});
+}
+
 // ===== 拖拽上传 =====
-const inputBox = document.getElementById('chatInputBox');
-if (inputBox) {
-  inputBox.addEventListener('dragover', e => { e.preventDefault(); inputBox.classList.add('dragover'); });
-  inputBox.addEventListener('dragleave', () => inputBox.classList.remove('dragover'));
-  inputBox.addEventListener('drop', e => {
-    e.preventDefault(); inputBox.classList.remove('dragover');
-    window.app.showToast('请使用附件按钮选择文件', 'info');
+// 拖入的是浏览器 File 对象，WebView 拿不到真实路径；这里把内容读成 data URL
+// 交给 Rust 落到临时目录，再按普通本地文件加入对话。单次总量限制在 8MB，
+// 更大的文件仍走系统文件选择框（Rust 直接流式读取，不受桥接大小限制）。
+const DROP_TOTAL_MAX = 8 * 1024 * 1024;
+let _dropDepth = 0;
+
+function _hasFileDrag(e) {
+  const dt = e && e.dataTransfer;
+  if (!dt) return false;
+  const types = dt.types ? Array.from(dt.types) : [];
+  return types.indexOf('Files') >= 0 || !!(dt.files && dt.files.length > 0);
+}
+
+function _showDropOverlay() {
+  const el = document.getElementById('dropOverlay');
+  if (!el) return;
+  el.classList.add('show');
+  el.setAttribute('aria-hidden', 'false');
+}
+
+function _hideDropOverlay() {
+  _dropDepth = 0;
+  const el = document.getElementById('dropOverlay');
+  if (!el) return;
+  el.classList.remove('show');
+  el.setAttribute('aria-hidden', 'true');
+}
+
+function _dropExtAllowed(name) {
+  const exts = (typeof FILE_DATA_EXTS !== 'undefined') ? FILE_DATA_EXTS : ['.csv', '.xlsx', '.xls', '.json', '.pdf', '.png', '.jpg', '.jpeg'];
+  const target = String(name || '').toLowerCase();
+  const dot = target.lastIndexOf('.');
+  return dot >= 0 && exts.indexOf(target.slice(dot)) >= 0;
+}
+
+function _readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('读取文件失败'));
+    reader.readAsDataURL(file);
   });
+}
+
+function _handleDroppedFiles(fileList) {
+  const files = Array.from(fileList || []);
+  if (!files.length) return;
+  if (state.isGenerating) {
+    window.app.showToast('正在生成图表，请完成后再添加文件', 'info');
+    return;
+  }
+  const accepted = [];
+  const rejected = [];
+  let total = 0;
+  files.forEach(file => {
+    if (!_dropExtAllowed(file.name)) {
+      rejected.push(file.name + '（格式不支持）');
+      return;
+    }
+    if (!file.size) {
+      rejected.push(file.name + '（空文件）');
+      return;
+    }
+    total += file.size || 0;
+    accepted.push(file);
+  });
+  if (!accepted.length) {
+    window.app.showToast('没有可添加的数据文件：' + rejected.slice(0, 2).join('、'), 'error');
+    return;
+  }
+  if (total > DROP_TOTAL_MAX) {
+    window.app.showToast('拖入文件共 ' + (total / 1024 / 1024).toFixed(1) + 'MB，超过 8MB；请改用附件按钮选择', 'info');
+    pickDataFile();
+    return;
+  }
+  if (rejected.length) {
+    window.app.showToast('已跳过 ' + rejected.length + ' 个不支持的文件', 'info');
+  }
+  window.app.showToast('正在添加 ' + accepted.length + ' 个文件…', 'info');
+  Promise.all(accepted.map(file => _readFileAsDataUrl(file).then(dataUrl => ({ name: file.name, dataUrl: dataUrl }))))
+    .then(items => sendToRust('saveDroppedFiles', { files: items }))
+    .catch(err => window.app.showToast('读取拖入文件失败：' + (err && err.message ? err.message : '未知错误'), 'error'));
+}
+
+(function initDropUpload() {
+  if (!document.body) return;
+  window.addEventListener('dragenter', e => {
+    if (!_hasFileDrag(e)) return;
+    e.preventDefault();
+    _dropDepth++;
+    _showDropOverlay();
+  });
+  window.addEventListener('dragover', e => {
+    if (!_hasFileDrag(e)) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+  });
+  window.addEventListener('dragleave', e => {
+    if (!_hasFileDrag(e)) return;
+    e.preventDefault();
+    _dropDepth = Math.max(0, _dropDepth - 1);
+    if (_dropDepth === 0) _hideDropOverlay();
+  });
+  window.addEventListener('drop', e => {
+    if (!_hasFileDrag(e)) return;
+    e.preventDefault();
+    _hideDropOverlay();
+    _handleDroppedFiles(e.dataTransfer && e.dataTransfer.files);
+  });
+})();
+
+// 后端状态探测：先切成“检查中”，避免点击后没有任何反馈。
+function checkBackend() {
+  const el = document.getElementById('backendStatus');
+  const text = document.getElementById('backendStatusText');
+  if (el) {
+    el.classList.remove('ok', 'offline');
+    el.classList.add('checking');
+  }
+  if (text) text.textContent = '检查连接…';
+  sendToRust('checkBackend', {});
 }
 
 // ===== 初始化 =====
 sendToRust('loadHistory', {});
+checkBackend();

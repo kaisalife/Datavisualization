@@ -23,6 +23,7 @@ impl MainModel {
             "cancelTask" => self.handle_cancel_task(sender),
             "newChat" => self.handle_new_chat(),
             "loadHistory" => self.handle_load_history(sender),
+            "checkBackend" => self.handle_check_backend(sender),
             "viewDetail" => self.handle_view_detail(msg.data, sender),
             "deleteConversation" => self.handle_delete_conversation(msg.data, sender),
             "deleteOldest" => self.handle_delete_oldest(msg.data, sender),
@@ -30,6 +31,7 @@ impl MainModel {
             "updatePrompt" => self.handle_update_prompt(msg.data, sender),
             "openFolder" => self.handle_open_folder().await,
             "attachFile" => self.handle_attach_file().await,
+            "saveDroppedFiles" => self.handle_save_dropped_files(msg.data),
             "selectDb" => self.handle_select_db(msg.data),
             "enableModel" => self.handle_enable_model(msg.data),
             "syncModelConfigs" => self.handle_sync_model_configs(msg.data),
@@ -98,10 +100,21 @@ impl MainModel {
             _ => api::types::VizMode::Auto,
         };
         let db_name = data.get("dbConfig").and_then(|v| v.as_str());
-        let db_config = db_name
-            .and_then(|name| self.settings.db_configs.iter().find(|db| db.name == name))
-            .map(|db| db.to_json_string());
-        let api_config = data.get("apiConfig").map(|v| v.to_string());
+        let db_config = match db_name {
+            Some(name) => match self.settings.db_configs.iter().find(|db| db.name == name) {
+                Some(db) => Some(db.to_json_string()),
+                None => {
+                    self.js_show_toast("未找到该数据库配置，请重新选择", "error");
+                    return Ok(true);
+                }
+            },
+            None => None,
+        };
+        // JSON 里显式传 null 时不能当成“已配置 API”，否则空数据源会被放行到后端
+        let api_config = data
+            .get("apiConfig")
+            .filter(|v| !v.is_null())
+            .map(|v| v.to_string());
         let multi_table = data
             .get("multiTable")
             .and_then(|v| v.as_bool())
@@ -744,8 +757,9 @@ impl MainModel {
         {
             let mut found = Vec::new();
             let exts = [
-                "xlsx", "xls", "csv", "json", "parquet", "pdf", "docx", "pptx", "txt", "md",
-                "html", "py", "png", "jpg", "jpeg", "webp", "bmp", "tif", "tiff",
+                "xlsx", "xls", "xlsm", "csv", "tsv", "json", "jsonl", "parquet", "pdf",
+                "docx", "doc", "pptx", "txt", "md", "log", "html", "htm", "py",
+                "png", "jpg", "jpeg", "webp", "gif", "bmp", "tif", "tiff", "avif", "heic", "heif",
             ];
             if let Ok(entries) = std::fs::read_dir(&p) {
                 for entry in entries.flatten() {
@@ -782,29 +796,150 @@ impl MainModel {
         Ok(true)
     }
 
-    /// 打开文件对话框附加文件
+    /// 打开文件对话框附加文件。
+    /// 聊天模式支持多选（Excel 多表对比、批量图片/PDF）；代码补全仍只选一个 .py。
     pub(crate) async fn handle_attach_file(&mut self) -> std::result::Result<bool, Error> {
-        let file_box = match self.app_mode {
-            AppMode::Chat => FileBox::new()
-                .title("选择数据文件")
-                .add_filter(("Excel 文件", "*.xlsx"))
-                .add_filter(("CSV 文件", "*.csv"))
+        if self.app_mode == AppMode::Chat {
+            let file_box = FileBox::new()
+                .title("选择数据文件（可多选）")
+                .add_filter(("表格 / 数据文件", "*.xlsx;*.xls;*.xlsm;*.csv;*.tsv;*.json;*.jsonl;*.parquet"))
                 .add_filter(("图片（表格识别）", "*.png;*.jpg;*.jpeg;*.webp;*.gif;*.bmp;*.tif;*.tiff;*.avif;*.heic;*.heif"))
-                .add_filter(("PDF / 文档", "*.pdf;*.docx;*.doc;*.pptx;*.html;*.md;*.txt"))
-                .add_filter(("所有文件", "*.*")),
-            AppMode::CodeCompletion => FileBox::new()
+                .add_filter(("PDF / 文档", "*.pdf;*.docx;*.doc;*.pptx;*.html;*.htm;*.md;*.txt;*.log"))
+                .add_filter(("所有文件", "*.*"));
+            let paths = file_box.open_multiple(&self.window)?.await?;
+            if !paths.is_empty() {
+                let mut added = Vec::new();
+                for p in paths {
+                    let path_str = p.to_string_lossy().into_owned();
+                    self.js_add_file(&path_str);
+                    added.push(filename_from_path(&path_str));
+                }
+                let message = if added.len() == 1 {
+                    format!("已添加文件: {}", added[0])
+                } else {
+                    let preview = added.iter().take(3).cloned().collect::<Vec<_>>().join("、");
+                    if added.len() > 3 {
+                        format!("已添加 {} 个文件: {} 等", added.len(), preview)
+                    } else {
+                        format!("已添加 {} 个文件: {}", added.len(), preview)
+                    }
+                };
+                self.js_show_toast(&message, "success");
+            }
+        } else {
+            let file_box = FileBox::new()
                 .title("选择 Python 文件")
                 .add_filter(("Python 文件", "*.py"))
-                .add_filter(("所有文件", "*.*")),
-        };
-        if let Some(p) = file_box.open(&self.window)?.await? {
-            let path_str = p.to_string_lossy().into_owned();
-            self.js_add_file(&path_str);
+                .add_filter(("所有文件", "*.*"));
+            if let Some(p) = file_box.open(&self.window)?.await? {
+                let path_str = p.to_string_lossy().into_owned();
+                self.js_add_file(&path_str);
+                self.js_show_toast(
+                    &format!("已添加文件: {}", filename_from_path(&path_str)),
+                    "success",
+                );
+            }
+        }
+        Ok(true)
+    }
+
+    /// 拖拽文件：WebView 只能拿到 File 内容，这里把 data URL 落到临时目录后
+    /// 按普通本地文件加入对话。单次总量 8MB，超过时前端会改用系统文件选择框。
+    fn handle_save_dropped_files(
+        &mut self,
+        data: serde_json::Value,
+    ) -> std::result::Result<bool, Error> {
+        let items = data
+            .get("files")
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default();
+        if items.is_empty() {
+            self.js_show_toast("没有收到可添加的文件", "error");
+            return Ok(true);
+        }
+        let dir = std::env::temp_dir().join("datavisual_drop");
+        if let Err(e) = std::fs::create_dir_all(&dir) {
+            self.js_show_toast(&format!("创建临时目录失败: {}", e), "error");
+            return Ok(true);
+        }
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis())
+            .unwrap_or(0);
+        let mut saved = Vec::new();
+        let mut failed = 0usize;
+        for (index, item) in items.iter().enumerate() {
+            let name = item.get("name").and_then(|v| v.as_str()).unwrap_or("dropped_file");
+            let data_url = item.get("dataUrl").and_then(|v| v.as_str()).unwrap_or("");
+            let Some((_, encoded)) = data_url.split_once(',') else {
+                failed += 1;
+                continue;
+            };
+            // 桥接 body 上限 16MB；base64 解码后限制 8MB，留出 JSON/头部余量
+            if encoded.len() > 12 * 1024 * 1024 {
+                failed += 1;
+                continue;
+            }
+            let bytes = match base64::engine::general_purpose::STANDARD.decode(encoded) {
+                Ok(bytes) => bytes,
+                Err(_) => {
+                    failed += 1;
+                    continue;
+                }
+            };
+            if bytes.len() > 8 * 1024 * 1024 {
+                failed += 1;
+                continue;
+            }
+            let safe_name = sanitize_dropped_filename(name);
+            // 每个文件放独立子目录，文件名保持原样（界面标签不会出现时间戳前缀）
+            let drop_dir = dir.join(format!("{}_{}", stamp, index));
+            if std::fs::create_dir_all(&drop_dir).is_err() {
+                failed += 1;
+                continue;
+            }
+            let target = drop_dir.join(&safe_name);
+            match std::fs::write(&target, bytes) {
+                Ok(_) => saved.push(target.to_string_lossy().into_owned()),
+                Err(_) => failed += 1,
+            }
+        }
+        if !saved.is_empty() {
+            self.js_add_files(&saved);
+            self.js_show_toast(&format!("已添加 {} 个文件", saved.len()), "success");
+        }
+        if failed > 0 {
             self.js_show_toast(
-                &format!("已添加文件: {}", filename_from_path(&path_str)),
-                "success",
+                &format!("{} 个文件添加失败；大文件请改用附件按钮选择", failed),
+                "error",
             );
         }
+        Ok(true)
+    }
+
+    /// 探测后端健康状态（不触发任务），结果回传前端头部状态胶囊。
+    fn handle_check_backend(
+        &mut self,
+        sender: &ComponentSender<MainModel>,
+    ) -> std::result::Result<bool, Error> {
+        let client = self.client.clone();
+        let sender = sender.clone();
+        std::thread::spawn(move || {
+            let handle = tokio_handle();
+            handle.block_on(async move {
+                match client.health().await {
+                    Ok(_) => sender.post(MainMessage::BackendStatus {
+                        ok: true,
+                        message: String::new(),
+                    }),
+                    Err(e) => sender.post(MainMessage::BackendStatus {
+                        ok: false,
+                        message: format!("{}", e),
+                    }),
+                }
+            });
+        });
         Ok(true)
     }
 
@@ -1196,6 +1331,16 @@ impl MainModel {
     /// 更新状态栏
     pub(crate) fn handle_set_status(&mut self, msg: String) -> std::result::Result<bool, Error> {
         self.js_set_status(&msg);
+        Ok(true)
+    }
+
+    /// 后端连接状态更新（头部胶囊 + 设置页卡片）
+    pub(crate) fn handle_backend_status(
+        &mut self,
+        ok: bool,
+        message: String,
+    ) -> std::result::Result<bool, Error> {
+        self.js_set_backend_status(ok, &message);
         Ok(true)
     }
 
@@ -2537,5 +2682,31 @@ impl MainModel {
             });
         });
         Ok(true)
+    }
+}
+
+/// 拖拽文件名清洗：只保留单层文件名，去掉路径分隔符/控制字符，限制长度。
+/// 调用方会把文件放进时间戳子目录，避免 Windows 保留名（CON/NUL…）冲突。
+fn sanitize_dropped_filename(name: &str) -> String {
+    let base = std::path::Path::new(name)
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("dropped_file");
+    let cleaned: String = base
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || matches!(c, '.' | '_' | '-' | ' ' | '(' | ')' | '[' | ']') {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    let trimmed = cleaned.trim_matches(|c| c == '.' || c == ' ');
+    let limited: String = trimmed.chars().take(120).collect();
+    if limited.is_empty() {
+        "dropped_file".to_string()
+    } else {
+        limited
     }
 }

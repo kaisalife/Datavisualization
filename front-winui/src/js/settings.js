@@ -855,6 +855,8 @@ function saveSettings() {
     dbConfigs: (state.dbConfigs || []).filter(db => db && !_isDraftConfig(db)),
   };
   sendToRust('saveSettings', data);
+  // 保存后重新探测后端，避免头部状态一直停在旧结果
+  setTimeout(() => { if (typeof checkBackend === 'function') checkBackend(); }, 500);
 }
 
 (function initSettingsRowEvents() {

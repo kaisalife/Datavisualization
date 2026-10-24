@@ -10,7 +10,7 @@ function requestDataPreview() {
   const dbConfig = state.selectedDb || null;
   const apiConfig = state.apiConfig || null;
   if (!files.length && !dbConfig && !apiConfig) {
-    window.app.showToast('请先选择数据文件、数据库或 API 数据源', 'info');
+    _warnMissingDataSource();
     return;
   }
   const hintInput = document.getElementById('prompt-input');
@@ -27,7 +27,9 @@ function requestDataPreview() {
 
 function closeDataPreview() {
   const modal = document.getElementById('dataPreviewModal');
+  const wasOpen = !!(modal && modal.classList.contains('show'));
   if (modal) modal.classList.remove('show');
+  if (wasOpen) restoreOverlayFocus();
 }
 
 function downloadDataExport(url, filename) {
@@ -142,6 +144,7 @@ function showDataPreview(payload) {
   const title = document.getElementById('dataPreviewTitle');
   const body = document.getElementById('dataPreviewBody');
   if (!title || !body) return;
+  state.lastPreview = { profile: profile, sessionId: sessionId };
 
   title.textContent = '数据预览 · ' + (profile.table_name || '数据集');
 
@@ -175,7 +178,45 @@ function showDataPreview(payload) {
     '<div class="dp-section"><div class="dp-section-title">派生视图（run_view 物化）</div>' +
       _dpViewsList(profile) + '</div>';
 
-  document.getElementById('dataPreviewModal').classList.add('show');
+  const footerHint = document.getElementById('dataPreviewFooterHint');
+  if (footerHint) {
+    const rows = profile.row_count || 0;
+    const cols = schema.length;
+    footerHint.textContent = '已解析 ' + rows + ' 行 × ' + cols + ' 列 · 可直接生成，也可先改提示词';
+  }
+  const modal = document.getElementById('dataPreviewModal');
+  if (modal && !modal.classList.contains('show')) rememberOverlayFocus();
+  if (modal) modal.classList.add('show');
+}
+
+// 预览面板的下一步：关闭预览并把数据源带回对话，自动补一句可用的提示词。
+function usePreviewForChart() {
+  if (!_hasDataSource()) {
+    closeDataPreview();
+    _warnMissingDataSource();
+    return;
+  }
+  const profile = state.lastPreview && state.lastPreview.profile;
+  closeDataPreview();
+  const input = document.getElementById('prompt-input');
+  if (input && !input.value.trim()) {
+    const name = (profile && profile.table_name) || '这份数据';
+    const columns = (profile && Array.isArray(profile.schema) ? profile.schema : [])
+      .map(col => col && col.name)
+      .filter(Boolean)
+      .slice(0, 5);
+    const focusCols = columns.length
+      ? '，重点看 ' + columns.map(col => '「' + col + '」').join('、')
+      : '';
+    input.value = '请基于「' + name + '」生成合适的图表' + focusCols + '，突出关键趋势和对比。';
+    autoResize(input);
+  }
+  if (input) {
+    input.focus();
+    input.scrollIntoView({ block: 'nearest' });
+  }
+  scrollToBottom({ force: true });
+  window.app.showToast('数据已就绪，按 Enter 生成图表；也可以先修改提示词', 'success');
 }
 
 window.app.showDataPreview = showDataPreview;
@@ -183,6 +224,17 @@ window.app.showDataPreview = showDataPreview;
 window.app.addClipboardFile = function (path) {
   if (!path) return;
   if (state.files.indexOf(path) < 0) state.files.push(path);
+  renderFileChips();
+};
+
+// 拖拽落盘后批量加入（Rust 已写临时文件并统一提示，这里只更新界面）
+window.app.addDroppedFiles = function (jsonStr) {
+  let paths = [];
+  try { paths = JSON.parse(jsonStr); } catch (e) { paths = []; }
+  if (!Array.isArray(paths)) paths = [];
+  paths.forEach(path => {
+    if (path && state.files.indexOf(path) < 0) state.files.push(path);
+  });
   renderFileChips();
 };
 

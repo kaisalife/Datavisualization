@@ -22,6 +22,7 @@ pub enum MainMessage {
     TaskCancelled,
     AppendLog(String),
     SetStatus(String),
+    BackendStatus { ok: bool, message: String },
     SetProgress { percent: f64, text: String },
     ShowToast { message: String, toast_type: String },
     OpenChartsDir(String),

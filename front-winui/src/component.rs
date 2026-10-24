@@ -132,6 +132,7 @@ impl Component for MainModel {
             MainMessage::TaskCancelled => self.handle_task_cancelled(),
             MainMessage::AppendLog(msg) => self.handle_append_log(msg),
             MainMessage::SetStatus(msg) => self.handle_set_status(msg),
+            MainMessage::BackendStatus { ok, message } => self.handle_backend_status(ok, message),
             MainMessage::SetProgress { percent, text } => self.handle_set_progress(percent, text),
             MainMessage::ShowToast { message, toast_type } => self.handle_show_toast(message, toast_type),
             MainMessage::OpenChartsDir(dir) => self.handle_open_charts_dir_exec(dir),

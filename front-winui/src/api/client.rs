@@ -87,6 +87,27 @@ impl ApiClient {
         }
     }
 
+    /// 轻量健康检查：前端启动和保存设置后探测后端是否可用。
+    ///
+    /// 只请求 `/api/health`，不触发任务、不读取数据；失败时把分级错误信息
+    /// 返回给界面，提示用户检查服务地址或 API Key。
+    pub async fn health(&self) -> Result<()> {
+        let url = format!("{}/api/health", self.base_url);
+        let resp = self
+            .client
+            .get(&url)
+            .header("X-API-Key", &self.api_key)
+            .send()
+            .await
+            .with_context(|| format!("连接后端失败: {}", self.base_url))?;
+        if resp.status().is_success() {
+            return Ok(());
+        }
+        let status = resp.status();
+        let body = resp.text().await.unwrap_or_default();
+        anyhow::bail!("{}", format_http_error(status, &body))
+    }
+
     /// 提交图表生成任务
     ///
     /// 成功返回 GenerateChartResponse（含 task_id）。
