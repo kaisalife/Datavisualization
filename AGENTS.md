@@ -163,6 +163,9 @@ $env:BACKEND_URL="http://localhost:5000"
   进入视口才建 iframe、滚出即卸载（每个图表页内联 echarts ~1.1MB）。图表页按 900×500 用 transform
   等比缩放居中，窗口 resize 时统一重算。**不要给 `.chart-card` 加 `content-visibility:auto`**——被跳过的
   内容会让 IO 永远判定不可见，缩略图不再挂载。全屏查看用独立的 `#cvIframe`。
+- **图表卡片快捷操作**：hover / `:focus-within` 显示「查看 / 优化 / 导出 / 定位」；动作按钮必须
+  `stopPropagation`，导出/定位直接传 `chartId`，不要从 iframe src 反解析。操作栏隐藏时要
+  `pointer-events:none`，否则会拦截卡片点击；触屏 `@media(hover:none)` 常显。
 - **列表用事件委托**：对话列表/文件树不再拼内联 `onclick`，改 `data-action` / `data-id` /
   `data-add-path`，由容器统一处理；行加 `role="button" tabindex="0"`，Enter/Space 与点击等价。
   搜索输入 120ms 防抖（`filterConversations` / `filterFiles`）；多选只更新单行，不重建整个列表。

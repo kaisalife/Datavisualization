@@ -331,9 +331,11 @@ textarea.api-input{resize:vertical;font-family:monospace}
 .chat-command-title{font-size:12px;font-weight:600;color:var(--text-primary)}
 .chat-command-desc{font-size:10px;color:var(--text-secondary);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chat-command-key{margin-left:auto;flex-shrink:0;padding:1px 5px;border-radius:4px;background:var(--bg-tertiary);border:1px solid var(--border);font-family:var(--font-mono);font-size:9px;color:var(--text-secondary)}
-.optimize-btn{position:absolute;top:6px;right:6px;z-index:3;display:flex;align-items:center;gap:3px;padding:3px 8px;border-radius:10px;border:1px solid rgba(250,140,22,0.35);background:rgba(255,255,255,0.85);color:#e2871b;font-size:11px;cursor:pointer;opacity:0;transition:var(--transition)}
-.chart-card:hover .optimize-btn{opacity:1}
-.optimize-btn:hover{background:#e2871b;color:#fff}
+.chart-card-actions{position:absolute;left:0;right:0;bottom:0;z-index:4;display:flex;justify-content:flex-end;gap:4px;padding:16px 6px 6px;background:linear-gradient(transparent,rgba(0,0,0,0.5));opacity:0;transform:translateY(6px);pointer-events:none;transition:var(--transition)}
+.chart-card:hover .chart-card-actions,.chart-card:focus-within .chart-card-actions{opacity:1;transform:none;pointer-events:auto}
+.chart-action-btn{padding:3px 8px;border-radius:6px;border:1px solid rgba(255,255,255,0.4);background:rgba(255,255,255,0.92);color:var(--text-primary);font-size:11px;font-weight:600;cursor:pointer;transition:var(--transition)}
+.chart-action-btn:hover,.chart-action-btn:focus-visible{background:var(--accent);border-color:var(--accent);color:#fff}
+@media(hover:none){.chart-card-actions{opacity:1;transform:none;pointer-events:auto;background:linear-gradient(transparent,rgba(0,0,0,0.55))}}
 .chat-input-row{display:flex;align-items:flex-end;gap:8px}
 .chat-input{flex:1;border:none;outline:none;background:none;color:var(--text-primary);font-size:14px;line-height:1.6;resize:none;max-height:120px;min-height:22px}
 .chat-input::placeholder{color:var(--text-secondary)}

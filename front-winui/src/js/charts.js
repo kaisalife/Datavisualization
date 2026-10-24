@@ -125,19 +125,37 @@ function renderChartGrid(container, items) {
     badge.className = 'chart-card-badge ' + badgeCls;
     badge.textContent = badgeTxt;
     thumb.appendChild(badge);
-    // 二次优化入口：点击后输入区进入优化模式（只改图形实现，不重跑数据）
+    // 图表快捷操作：hover / 键盘聚焦时出现。查看走查看器；优化只跑优化 agent；
+    // 导出 / 定位直接传 chartId，避免从 iframe src 反解析旧消息的路径。
     if (status === 'success' && item.chartId) {
-      const ob = document.createElement('button');
-      ob.type = 'button';
-      ob.className = 'optimize-btn';
-      ob.textContent = '🛠 优化';
-      ob.setAttribute('data-tip', '基于这张图提出修改（标题/配色/TopN…），只跑优化 agent');
-      ob.setAttribute('aria-label', '优化这张图表');
-      ob.onclick = function(ev) {
-        ev.stopPropagation();
-        setOptimizeTarget(item.chartId, item.title || item.chartId);
+      const actions = document.createElement('div');
+      actions.className = 'chart-card-actions';
+      actions.setAttribute('role', 'toolbar');
+      actions.setAttribute('aria-label', '图表操作');
+      const addAction = function(label, tip, fn) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'chart-action-btn';
+        btn.textContent = label;
+        btn.setAttribute('data-tip', tip);
+        btn.setAttribute('aria-label', tip);
+        btn.onclick = function(ev) {
+          ev.stopPropagation();
+          fn();
+        };
+        actions.appendChild(btn);
       };
-      thumb.appendChild(ob);
+      addAction('查看', '全屏查看图表', function() { openChartViewer(item); });
+      addAction('优化', '基于这张图提出修改（标题/配色/TopN…），只跑优化 agent', function() {
+        setOptimizeTarget(item.chartId, item.title || item.chartId);
+      });
+      addAction('导出', '选择文件夹导出图表 HTML', function() {
+        sendToRust('exportChart', { chartId: item.chartId });
+      });
+      addAction('定位', '在文件夹中定位图表文件', function() {
+        sendToRust('revealChart', { chartId: item.chartId });
+      });
+      thumb.appendChild(actions);
     }
     const info = document.createElement('div');
     info.className = 'chart-card-info';
