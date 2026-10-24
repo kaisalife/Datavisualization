@@ -803,6 +803,8 @@ button:focus-visible,.conversation-item:focus-visible,.file-node:focus-visible,.
 .welcome-setup-text{flex:1;min-width:0}
 .welcome-setup-btn{flex-shrink:0;padding:4px 10px;border-radius:6px;background:var(--accent);color:#fff;font-size:11px;font-weight:600;transition:var(--transition)}
 .welcome-setup-btn:hover{background:var(--accent-hover)}
+.welcome-sample-btn{display:inline-flex;align-items:center;gap:4px;margin-top:8px;padding:4px 10px;border:1px dashed var(--border);border-radius:99px;background:var(--bg-secondary);color:var(--accent);font-size:11px;transition:var(--transition)}
+.welcome-sample-btn:hover{border-color:var(--accent);background:var(--accent-bg)}
 
 @media(max-width:1000px){.backend-status{padding:5px;width:24px;height:24px;justify-content:center}.backend-status #backendStatusText{display:none}}
 @media(max-height:720px){.welcome{gap:12px;padding:20px}.welcome-logo{width:48px;height:48px;font-size:22px}.welcome-title{font-size:20px}.welcome-suggestions{margin-top:2px;gap:8px}.suggestion-card{padding:10px}.welcome-desc{font-size:13px}}

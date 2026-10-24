@@ -347,18 +347,15 @@ window.app = {
           : '后端服务未连接：' + (message || '请检查服务连接后重试') + '。请检查地址 / API Key 并保存设置。';
       }
     }
+    updateWelcomeSetupHint();
   },
 
   // 欢迎页的模型就绪提示：未配置/配置不完整时显示，配置好后自动隐藏
   setModelStatus(ready, name, message) {
     state.modelReady = !!ready;
     state.modelName = name || '';
-    const hint = document.getElementById('welcomeSetupHint');
-    const text = document.getElementById('welcomeSetupText');
-    if (text) {
-      text.textContent = message || (ready ? '' : '还没有启用模型，生成图表前需要先配置模型');
-    }
-    if (hint) hint.style.display = ready ? 'none' : 'flex';
+    state.modelMessage = message || '';
+    updateWelcomeSetupHint();
   },
 
   setDbConfigs(jsonStr) {
@@ -580,3 +577,35 @@ window.app = {
     scrollToBottom({ force: true });
   },
 };
+
+// 欢迎页「开始前检查」：后端连接优先于模型配置。两者都就绪时整块隐藏，
+// 避免新手在服务没起来时先去配模型，配完仍然生成失败。
+function updateWelcomeSetupHint() {
+  const hint = document.getElementById('welcomeSetupHint');
+  const text = document.getElementById('welcomeSetupText');
+  const btn = document.getElementById('welcomeSetupBtn');
+  if (!hint || !text) return;
+  if (state.backendOnline === false) {
+    text.textContent = '后端服务未连接：' + (state.backendMessage || '请检查服务地址和 API Key');
+    if (btn) btn.textContent = '检查连接';
+    hint.style.display = 'flex';
+    return;
+  }
+  if (state.modelReady === false) {
+    text.textContent = state.modelMessage || (state.modelName
+      ? '模型“' + state.modelName + '”配置不完整，请补全 API URL 和模型名'
+      : '还没有启用模型，生成图表前需要先配置模型');
+    if (btn) btn.textContent = '配置模型';
+    hint.style.display = 'flex';
+    return;
+  }
+  hint.style.display = 'none';
+}
+
+function handleWelcomeSetupAction() {
+  if (state.backendOnline === false) {
+    checkBackend();
+    return;
+  }
+  openModelSettings();
+}

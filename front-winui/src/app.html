@@ -92,9 +92,12 @@
             <div class="welcome-setup-hint" id="welcomeSetupHint" role="status" style="display:none">
               <span class="welcome-setup-icon" aria-hidden="true">⚙️</span>
               <span class="welcome-setup-text" id="welcomeSetupText">还没有启用模型，生成图表前需要先配置模型</span>
-              <button type="button" class="welcome-setup-btn" onclick="openModelSettings()">配置模型</button>
+              <button type="button" class="welcome-setup-btn" id="welcomeSetupBtn" onclick="handleWelcomeSetupAction()">配置模型</button>
             </div>
             <div class="welcome-data-hint" id="welcomeDataHint" role="status">还没有数据源 · 也可以把文件直接拖进窗口</div>
+            <button type="button" class="welcome-sample-btn" id="welcomeSampleBtn" onclick="useSampleData()">
+              <span aria-hidden="true">✨</span> 没有数据？试用示例销售数据
+            </button>
             <div class="welcome-suggestions">
               <div class="suggestion-card" role="button" tabindex="0" onclick="useSuggestion('csv')"><div class="suggestion-icon" style="background:rgba(82,196,26,0.1)">📈</div><div class="suggestion-text"><div class="suggestion-title">CSV 趋势分析</div><div class="suggestion-desc">选 CSV 文件，按季度生成趋势折线图</div></div></div>
               <div class="suggestion-card" role="button" tabindex="0" onclick="useSuggestion('excel')"><div class="suggestion-icon" style="background:rgba(91,141,239,0.1)">📊</div><div class="suggestion-text"><div class="suggestion-title">Excel 多表对比</div><div class="suggestion-desc">可多选 Excel 文件，对比产品类别表现</div></div></div>

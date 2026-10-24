@@ -592,6 +592,8 @@ function updateDataSourceHints() {
       : '还没有数据源 · 也可以把文件直接拖进窗口';
     welcomeHint.classList.toggle('ready', ready);
   }
+  const sampleBtn = document.getElementById('welcomeSampleBtn');
+  if (sampleBtn) sampleBtn.style.display = ready ? 'none' : 'inline-flex';
 }
 
 // ===== 数据库选择弹窗 =====

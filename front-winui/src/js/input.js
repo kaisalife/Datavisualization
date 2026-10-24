@@ -28,6 +28,42 @@ function useSuggestion(type) {
   if (input) input.focus();
 }
 
+// 没有数据也能先体验：生成一份内置销售 CSV，走和拖拽相同的落盘/接入通道。
+// 不直接写后端临时目录，避免前端绕过桥接协议。
+function useSampleData() {
+  const csv = [
+    '日期,销售额,利润',
+    '2025-01,128000,23600',
+    '2025-02,115000,20800',
+    '2025-03,142000,26700',
+    '2025-04,156000,30100',
+    '2025-05,149000,28400',
+    '2025-06,168000,32600',
+    '2025-07,175000,34200',
+    '2025-08,162000,31500',
+    '2025-09,188000,36900',
+    '2025-10,205000,40800',
+    '2025-11,198000,39100',
+    '2025-12,236000,47200',
+  ].join('\n');
+  let dataUrl;
+  try {
+    dataUrl = 'data:text/csv;base64,' + _utf8ToBase64(csv);
+  } catch (e) {
+    window.app.showToast('示例数据生成失败，请手动选择文件', 'error');
+    return;
+  }
+  sendToRust('saveDroppedFiles', {
+    files: [{ name: '示例销售数据.csv', dataUrl: dataUrl }],
+  });
+  const input = document.getElementById('prompt-input');
+  if (input) {
+    input.value = '分析这份示例销售数据，生成月度销售额与利润趋势折线图，并标出销售额最高的月份';
+    autoResize(input);
+    input.focus();
+  }
+}
+
 function _hasDataSource() {
   return (state.files || []).some(f => typeof f === 'string' || (f && f.isDb)) ||
     !!state.selectedDb || !!state.apiConfig;

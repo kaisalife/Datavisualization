@@ -578,6 +578,18 @@ function _readFileAsDataUrl(file) {
   });
 }
 
+// 文本 -> base64（示例数据走和拖拽相同的 saveDroppedFiles 通道）
+function _utf8ToBase64(text) {
+  const source = String(text || '');
+  if (typeof TextEncoder !== 'undefined' && typeof btoa === 'function') {
+    const bytes = new TextEncoder().encode(source);
+    let binary = '';
+    for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+    return btoa(binary);
+  }
+  return btoa(unescape(encodeURIComponent(source)));
+}
+
 function _handleDroppedFiles(fileList) {
   const files = Array.from(fileList || []);
   if (!files.length) return;
@@ -654,6 +666,8 @@ function checkBackend() {
     el.classList.add('checking');
   }
   if (text) text.textContent = '检查连接…';
+  const setupBtn = document.getElementById('welcomeSetupBtn');
+  if (setupBtn && state.backendOnline === false) setupBtn.textContent = '检查中…';
   sendToRust('checkBackend', {});
 }
 

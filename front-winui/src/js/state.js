@@ -38,6 +38,7 @@ const state = {
   assetsLoading: false,
   modelReady: null,       // null=未检查，true=已有可用模型，false=未配置/配置不完整
   modelName: '',
+  modelMessage: '',       // 模型未就绪原因（来自 Rust，欢迎页提示复用）
   pendingSettingsPane: null, // 打开设置后要自动切换到的页签
   activeSkill: null,      // 本次对话已加载的技能 {name,title,description,...}
   optimizeTarget: null,   // 二次优化目标 {chartId, title}
