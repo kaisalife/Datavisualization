@@ -181,6 +181,9 @@ $env:BACKEND_URL="http://localhost:5000"
 - **设置页模型/数据库搜索**：`state.modelSearch` / `state.dbSearch` 在打开设置时重置；
   `_modelVisibleIds()` / `_dbVisibleIds()` 按搜索词过滤，批量全选只作用于当前可见项。编辑中改搜索词
   只更新 state、不重建列表（否则会覆盖表单里未保存的输入），保存/取消后再应用筛选。
+- **模型/数据库保存校验**：模型必须填配置名称、模型名称、`http(s)` API URL（API Key 可空）；
+  数据库非 SQLite 必须填主机、1–65535 端口、数据库名，SQLite 必须填文件路径。校验失败用
+  toast + 聚焦对应字段，不写入 `settings.json`。
 - **清空聊天要保留欢迎页**：`#welcomeState` 就在 `#chatInner` 里，`clearMessages` 必须走
   `messages.js:clearChatInner()`（保留该节点），否则「新对话」后欢迎页/建议卡片永久消失。
 - **Esc / 输入法 / 焦点**：`utils.js` 全局 `keydown` 用 `closeTopmostOverlay()` 关最上层浮层（查看器/

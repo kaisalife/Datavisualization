@@ -15,6 +15,19 @@ function _isDraftConfig(item) {
   return !!(item && item._draft);
 }
 
+function _settingsFocusField(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.focus();
+  if (typeof el.select === 'function') el.select();
+}
+
+function _settingsValidationError(message, fieldId) {
+  window.app.showToast(message, 'error');
+  _settingsFocusField(fieldId);
+  return false;
+}
+
 function _settingsTabButton(pane, icon, label, count) {
   return '<button type="button" class="settings-tab" role="tab" aria-selected="false" data-pane="' + pane + '" onclick="switchSettingsPane(\'' + pane + '\',this)">' +
     '<span class="settings-tab-icon" aria-hidden="true">' + icon + '</span>' +
@@ -465,13 +478,20 @@ function saveModelEdit(idx, silent) {
   const m = state.modelConfigs[idx];
   if (!m) return false;
   const name = ((document.getElementById('emName') || {}).value || '').trim();
-  if (!name) {
-    window.app.showToast('请填写配置名称', 'error');
-    return false;
+  const modelType = ((document.getElementById('emType') || {}).value || '').trim();
+  const modelUrl = ((document.getElementById('emUrl') || {}).value || '').trim();
+  if (!name) return _settingsValidationError('请填写配置名称', 'emName');
+  if (!modelType) return _settingsValidationError('请填写模型名称，例如 deepseek-v4.1-flash', 'emType');
+  if (!modelUrl) return _settingsValidationError('请填写 API URL，例如 https://open.bigmodel.cn/api/paas/v4/', 'emUrl');
+  try {
+    const parsed = new URL(modelUrl);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error('bad protocol');
+  } catch (e) {
+    return _settingsValidationError('API URL 需要是 http:// 或 https:// 开头的完整地址', 'emUrl');
   }
   m.name = name;
-  m.modelType = ((document.getElementById('emType') || {}).value || '').trim();
-  m.modelUrl = ((document.getElementById('emUrl') || {}).value || '').trim();
+  m.modelType = modelType;
+  m.modelUrl = modelUrl;
   m.modelApiKey = (document.getElementById('emKey') || {}).value || '';
   delete m._draft;
   if (!(state.modelConfigs || []).some(item => item && !_isDraftConfig(item) && item.enabled)) {
@@ -768,17 +788,27 @@ function saveDbEdit(idx, silent) {
   const db = state.dbConfigs[idx];
   if (!db) return false;
   const name = ((document.getElementById('edbName') || {}).value || '').trim();
-  if (!name) {
-    window.app.showToast('请填写连接名称', 'error');
-    return false;
+  const dbType = (document.getElementById('edbType') || {}).value || 'MySQL';
+  const host = ((document.getElementById('edbHost') || {}).value || '').trim();
+  const port = ((document.getElementById('edbPort') || {}).value || '').trim();
+  const database = ((document.getElementById('edbDb') || {}).value || '').trim();
+  if (!name) return _settingsValidationError('请填写连接名称', 'edbName');
+  if (String(dbType).toLowerCase() === 'sqlite') {
+    if (!database) return _settingsValidationError('请填写 SQLite 数据库文件路径', 'edbDb');
+  } else {
+    if (!host) return _settingsValidationError('请填写数据库主机', 'edbHost');
+    if (!/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65535) {
+      return _settingsValidationError('端口需要是 1–65535 之间的整数', 'edbPort');
+    }
+    if (!database) return _settingsValidationError('请填写数据库名称', 'edbDb');
   }
   db.name = name;
-  db.dbType = (document.getElementById('edbType') || {}).value || 'MySQL';
-  db.host = ((document.getElementById('edbHost') || {}).value || '').trim();
-  db.port = ((document.getElementById('edbPort') || {}).value || '').trim();
+  db.dbType = dbType;
+  db.host = host;
+  db.port = port;
   db.user = ((document.getElementById('edbUser') || {}).value || '').trim();
   db.password = (document.getElementById('edbPass') || {}).value || '';
-  db.database = ((document.getElementById('edbDb') || {}).value || '').trim();
+  db.database = database;
   db.tables = (document.getElementById('edbTables') || {}).value || '';
   db.query = (document.getElementById('edbQuery') || {}).value || '';
   delete db._draft;
