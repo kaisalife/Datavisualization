@@ -404,6 +404,10 @@ textarea.api-input{resize:vertical;font-family:monospace}
 .btn-ghost{background:transparent;color:var(--text-secondary)}.btn-ghost:hover{background:var(--bg-hover);color:var(--text-primary)}
 .btn:disabled{opacity:.5;cursor:not-allowed}
 
+.settings-list-search{position:relative;margin:0 0 10px}
+.settings-list-search input{width:100%;padding:8px 12px 8px 31px;background:var(--bg-tertiary);border:1px solid transparent;border-radius:var(--radius);color:var(--text-primary);font-size:12px;outline:none;transition:var(--transition)}
+.settings-list-search input:focus{background:var(--bg-secondary);border-color:var(--accent-light);box-shadow:0 0 0 2px var(--accent-bg)}
+.settings-list-search svg{position:absolute;left:9px;top:50%;transform:translateY(-50%);color:var(--text-secondary);pointer-events:none}
 .db-list{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
 .db-config-card{padding:12px;background:var(--bg-tertiary);border:1px solid var(--border);border-radius:var(--radius);transition:var(--transition)}
 .db-config-card:hover{border-color:var(--accent-light)}

@@ -114,8 +114,10 @@ function renderSettings(cfg) {
   state.dbConfigs = (cfg.dbConfigs || state.dbConfigs || []).filter(db => db && !_isDraftConfig(db));
   state.modelSelectMode = false;
   state.selectedModelIds = [];
+  state.modelSearch = '';
   state.dbSelectMode = false;
   state.selectedDbIds = [];
+  state.dbSearch = '';
   editingModelId = null;
   editingDbId = null;
   const body = document.getElementById('settingsBody');
@@ -134,6 +136,7 @@ function renderSettings(cfg) {
         '<div><div class="settings-section-title">模型配置</div><div class="settings-section-desc">图表生成、规划、抽表与 AI 润色共用这里的模型凭证；增删改会立即写入本机</div></div>' +
         _settingsSectionActions('modelManageBtn', 'toggleModelSelectMode', 'addModelConfigForm', '添加模型') +
       '</div>' +
+      '<div class="settings-list-search"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input type="search" id="modelSearch" value="' + escAttr(state.modelSearch || '') + '" placeholder="搜索模型名称、模型名或 API URL" oninput="filterModelList(this.value)" aria-label="搜索模型配置"></div>' +
       '<div class="settings-batch-bar batch-bar" id="modelBatchBar" style="display:none"></div>' +
       '<div class="db-list" id="modelList"></div>' +
       '<div class="settings-tip"><span class="settings-tip-icon">ⓘ</span>同时只会启用一个模型；用右侧开关切换，保存后新任务立即生效。批量模式下可以一次删除多个配置。</div>' +
@@ -155,6 +158,7 @@ function renderSettings(cfg) {
         '<div><div class="settings-section-title">数据库连接</div><div class="settings-section-desc">供数据预览与图表任务读取；查询只允许只读 SELECT，增删改会立即写入本机</div></div>' +
         _settingsSectionActions('dbManageBtn', 'toggleDbSelectMode', 'addDbConfigForm', '添加连接') +
       '</div>' +
+      '<div class="settings-list-search"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input type="search" id="dbSearch" value="' + escAttr(state.dbSearch || '') + '" placeholder="搜索连接名称、类型、主机或数据库" oninput="filterDbList(this.value)" aria-label="搜索数据库连接"></div>' +
       '<div class="settings-batch-bar batch-bar" id="dbBatchBar" style="display:none"></div>' +
       '<div class="db-list" id="dbList"></div>' +
       '<div class="settings-tip"><span class="settings-tip-icon">ⓘ</span>「表名」与「自定义 SQL」同时填写时优先执行 SQL；连接测试在编辑表单内。</div>' +
@@ -241,9 +245,23 @@ function clearPromptFields() {
 
 // ===== 模型配置 CRUD + 批量管理 =====
 
+function _modelMatchesSearch(m, query) {
+  if (!query) return true;
+  const hay = [m.name, m.modelType, m.modelUrl].join(' ').toLowerCase();
+  return hay.indexOf(query) >= 0;
+}
+
+function filterModelList(value) {
+  state.modelSearch = value || '';
+  // 编辑中不重建列表：否则会把表单里未保存的输入覆盖回配置值
+  if (editingModelId !== null) return;
+  renderModelList();
+}
+
 function _modelVisibleIds() {
+  const query = String(state.modelSearch || '').trim().toLowerCase();
   return (state.modelConfigs || [])
-    .filter(m => m && !_isDraftConfig(m) && m.id)
+    .filter(m => m && !_isDraftConfig(m) && m.id && _modelMatchesSearch(m, query))
     .map(m => m.id);
 }
 
@@ -267,8 +285,21 @@ function renderModelList() {
     updateSettingsHero();
     return;
   }
+  const query = String(state.modelSearch || '').trim().toLowerCase();
+  // 编辑中的卡片始终保留，避免搜索把正在填写的表单隐藏掉
+  const entries = configs.map((m, idx) => ({ m, idx })).filter(({ m, idx }) => {
+    if (editingModelId === idx) return true;
+    if (!m || _isDraftConfig(m)) return true;
+    return _modelMatchesSearch(m, query);
+  });
+  if (entries.length === 0) {
+    list.innerHTML = '<div class="settings-empty"><div class="settings-empty-icon">🔍</div><div class="settings-empty-title">没有匹配的模型配置</div><div class="settings-empty-sub">换个关键词，或清空搜索查看全部模型</div></div>';
+    renderModelBatchBar();
+    updateSettingsHero();
+    return;
+  }
   const selectedIds = state.selectedModelIds || [];
-  list.innerHTML = configs.map((m, idx) => {
+  list.innerHTML = entries.map(({ m, idx }) => {
     if (editingModelId === idx) {
       return '<div class="db-form settings-edit-card">' +
         '<div class="settings-edit-head"><span class="settings-edit-title">' + (m._draft ? '新增模型配置' : '编辑模型配置') + '</span><span class="settings-edit-hint">保存后立即写入本机</span></div>' +
@@ -515,9 +546,23 @@ function enableModel(idx) {
 
 // ===== 数据库配置 CRUD + 批量管理 =====
 
+function _dbMatchesSearch(db, query) {
+  if (!query) return true;
+  const hay = [db.name, db.dbType, db.host, db.database, db.tables].join(' ').toLowerCase();
+  return hay.indexOf(query) >= 0;
+}
+
+function filterDbList(value) {
+  state.dbSearch = value || '';
+  // 编辑中不重建列表：否则会把表单里未保存的输入覆盖回配置值
+  if (editingDbId !== null) return;
+  renderDbList();
+}
+
 function _dbVisibleIds() {
+  const query = String(state.dbSearch || '').trim().toLowerCase();
   return (state.dbConfigs || [])
-    .filter(db => db && !_isDraftConfig(db) && db.id)
+    .filter(db => db && !_isDraftConfig(db) && db.id && _dbMatchesSearch(db, query))
     .map(db => db.id);
 }
 
@@ -530,14 +575,28 @@ function renderDbList() {
   const list = document.getElementById('dbList');
   if (!list) return;
   _pruneDbSelection();
-  if (!state.dbConfigs || state.dbConfigs.length === 0) {
+  const configs = state.dbConfigs || [];
+  if (configs.length === 0) {
     list.innerHTML = '<div class="settings-empty"><div class="settings-empty-icon">🗄️</div><div class="settings-empty-title">还没有数据库连接</div><div class="settings-empty-sub">添加后可在输入区选择数据库，直接读取表或执行只读 SQL</div></div>';
     renderDbBatchBar();
     updateSettingsHero();
     return;
   }
+  const query = String(state.dbSearch || '').trim().toLowerCase();
+  // 编辑中的卡片始终保留，避免搜索把正在填写的表单隐藏掉
+  const entries = configs.map((db, idx) => ({ db, idx })).filter(({ db, idx }) => {
+    if (editingDbId === idx) return true;
+    if (!db || _isDraftConfig(db)) return true;
+    return _dbMatchesSearch(db, query);
+  });
+  if (entries.length === 0) {
+    list.innerHTML = '<div class="settings-empty"><div class="settings-empty-icon">🔍</div><div class="settings-empty-title">没有匹配的数据库连接</div><div class="settings-empty-sub">换个关键词，或清空搜索查看全部连接</div></div>';
+    renderDbBatchBar();
+    updateSettingsHero();
+    return;
+  }
   const selectedIds = state.selectedDbIds || [];
-  list.innerHTML = state.dbConfigs.map((db, idx) => {
+  list.innerHTML = entries.map(({ db, idx }) => {
     const typeCls = 'db-type-' + (db.dbType || 'mysql').toLowerCase().replace(/\s/g, '');
     const scope = (db.query || '').trim()
       ? '自定义 SQL'

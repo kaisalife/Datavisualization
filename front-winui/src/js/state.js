@@ -26,8 +26,10 @@ const state = {
   assetVisibleIds: [],
   modelSelectMode: false,
   selectedModelIds: [],
+  modelSearch: '',        // 设置「模型」页签的搜索词
   dbSelectMode: false,
   selectedDbIds: [],
+  dbSearch: '',           // 设置「数据库」页签的搜索词
   activeTaskEl: null,
   activeLogs: [],
   lastChartData: null,

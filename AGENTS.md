@@ -175,6 +175,9 @@ $env:BACKEND_URL="http://localhost:5000"
   避免出现“已选 3 / 可见 2”。资产批量导出走桥接 `exportCharts`（`handlers.rs` 只弹一次目录，
   逐张下载，文件名取 `Path::file_name` 防穿越）。新增批量动作要同时改 HTML 批量栏、列表行选中态
   和容器事件委托，别只加复选框。
+- **设置页模型/数据库搜索**：`state.modelSearch` / `state.dbSearch` 在打开设置时重置；
+  `_modelVisibleIds()` / `_dbVisibleIds()` 按搜索词过滤，批量全选只作用于当前可见项。编辑中改搜索词
+  只更新 state、不重建列表（否则会覆盖表单里未保存的输入），保存/取消后再应用筛选。
 - **清空聊天要保留欢迎页**：`#welcomeState` 就在 `#chatInner` 里，`clearMessages` 必须走
   `messages.js:clearChatInner()`（保留该节点），否则「新对话」后欢迎页/建议卡片永久消失。
 - **Esc / 输入法 / 焦点**：`utils.js` 全局 `keydown` 用 `closeTopmostOverlay()` 关最上层浮层（查看器/
