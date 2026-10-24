@@ -89,6 +89,11 @@
               <span class="welcome-step-arrow" aria-hidden="true">→</span>
               <span class="welcome-step"><b>3</b> 查看图表</span>
             </div>
+            <div class="welcome-setup-hint" id="welcomeSetupHint" role="status" style="display:none">
+              <span class="welcome-setup-icon" aria-hidden="true">⚙️</span>
+              <span class="welcome-setup-text" id="welcomeSetupText">还没有启用模型，生成图表前需要先配置模型</span>
+              <button type="button" class="welcome-setup-btn" onclick="openModelSettings()">配置模型</button>
+            </div>
             <div class="welcome-data-hint" id="welcomeDataHint" role="status">还没有数据源 · 也可以把文件直接拖进窗口</div>
             <div class="welcome-suggestions">
               <div class="suggestion-card" role="button" tabindex="0" onclick="useSuggestion('csv')"><div class="suggestion-icon" style="background:rgba(82,196,26,0.1)">📈</div><div class="suggestion-text"><div class="suggestion-title">CSV 趋势分析</div><div class="suggestion-desc">选 CSV 文件，按季度生成趋势折线图</div></div></div>

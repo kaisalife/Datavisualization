@@ -73,6 +73,16 @@ function openSettings() {
   sendToRust('toggleSettings', {});
 }
 
+// 从欢迎页“配置模型”直接打开设置并切到模型页签
+function openModelSettings() {
+  if (_overlayVisible('settingsModal')) {
+    switchSettingsPane('models');
+    return;
+  }
+  state.pendingSettingsPane = 'models';
+  openSettings();
+}
+
 function _settingsUnsavedReason() {
   const parts = [];
   if (settingsDirty) parts.push('提示词/服务连接');

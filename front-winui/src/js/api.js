@@ -266,6 +266,10 @@ window.app = {
     const alreadyOpen = !!(modal && modal.classList.contains('show'));
     if (!alreadyOpen) rememberOverlayFocus();
     renderSettings(cfg);
+    if (state.pendingSettingsPane && typeof switchSettingsPane === 'function') {
+      switchSettingsPane(state.pendingSettingsPane);
+      state.pendingSettingsPane = null;
+    }
     if (state.backendOnline !== null) {
       window.app.setBackendStatus(state.backendOnline, state.backendMessage);
     }
@@ -343,6 +347,18 @@ window.app = {
           : '后端服务未连接：' + (message || '请检查服务连接后重试') + '。请检查地址 / API Key 并保存设置。';
       }
     }
+  },
+
+  // 欢迎页的模型就绪提示：未配置/配置不完整时显示，配置好后自动隐藏
+  setModelStatus(ready, name, message) {
+    state.modelReady = !!ready;
+    state.modelName = name || '';
+    const hint = document.getElementById('welcomeSetupHint');
+    const text = document.getElementById('welcomeSetupText');
+    if (text) {
+      text.textContent = message || (ready ? '' : '还没有启用模型，生成图表前需要先配置模型');
+    }
+    if (hint) hint.style.display = ready ? 'none' : 'flex';
   },
 
   setDbConfigs(jsonStr) {

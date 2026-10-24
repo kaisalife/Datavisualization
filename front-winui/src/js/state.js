@@ -36,6 +36,9 @@ const state = {
   conversationId: null,   // 当前对话 ID（资产面板按它加载）
   assets: [],             // 当前对话图表资产 [{chart_id,title,version,...}]
   assetsLoading: false,
+  modelReady: null,       // null=未检查，true=已有可用模型，false=未配置/配置不完整
+  modelName: '',
+  pendingSettingsPane: null, // 打开设置后要自动切换到的页签
   activeSkill: null,      // 本次对话已加载的技能 {name,title,description,...}
   optimizeTarget: null,   // 二次优化目标 {chartId, title}
   lastRequest: null,      // 最近一次提交（失败后可原样重试 / 恢复到输入框）

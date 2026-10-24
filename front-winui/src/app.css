@@ -798,6 +798,12 @@ button:focus-visible,.conversation-item:focus-visible,.file-node:focus-visible,.
 .asset-empty-actions{display:flex;justify-content:center;gap:8px;margin-top:12px;flex-wrap:wrap}
 .files-empty-btn{margin-top:12px;padding:6px 14px;font-size:12px}
 
+.welcome-setup-hint{display:flex;align-items:center;gap:8px;max-width:560px;margin:10px auto 0;padding:8px 10px;border:1px solid rgba(250,173,20,.35);border-radius:8px;background:rgba(250,173,20,.08);color:var(--text-primary);font-size:12px;line-height:1.5;text-align:left}
+.welcome-setup-icon{flex-shrink:0;font-size:14px}
+.welcome-setup-text{flex:1;min-width:0}
+.welcome-setup-btn{flex-shrink:0;padding:4px 10px;border-radius:6px;background:var(--accent);color:#fff;font-size:11px;font-weight:600;transition:var(--transition)}
+.welcome-setup-btn:hover{background:var(--accent-hover)}
+
 @media(max-width:1000px){.backend-status{padding:5px;width:24px;height:24px;justify-content:center}.backend-status #backendStatusText{display:none}}
 @media(max-height:720px){.welcome{gap:12px;padding:20px}.welcome-logo{width:48px;height:48px;font-size:22px}.welcome-title{font-size:20px}.welcome-suggestions{margin-top:2px;gap:8px}.suggestion-card{padding:10px}.welcome-desc{font-size:13px}}
-@media(max-width:768px){.welcome-actions{gap:6px}.welcome-action{padding:7px 11px;font-size:11px}.welcome-steps{font-size:10px}.drop-overlay-card{padding:24px 20px}}
+@media(max-width:768px){.welcome-actions{gap:6px}.welcome-action{padding:7px 11px;font-size:11px}.welcome-steps{font-size:10px}.welcome-setup-hint{flex-wrap:wrap}.welcome-setup-btn{width:100%}.drop-overlay-card{padding:24px 20px}}

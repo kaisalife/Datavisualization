@@ -338,6 +338,16 @@ impl MainModel {
         ));
     }
 
+    /// 同步“是否已有可用模型”到欢迎页，避免新用户没配模型就开始生成。
+    pub(crate) fn js_set_model_status(&mut self, ready: bool, name: &str, message: &str) {
+        self.js(&format!(
+            "window.app.setModelStatus({}, '{}', '{}')",
+            ready,
+            Self::js_escape(name),
+            Self::js_escape(message)
+        ));
+    }
+
     /// 在 WebView 中打开图表查看器
     pub(crate) fn js_open_chart(&mut self, url: &str) {
         self.js(&format!(

@@ -959,9 +959,10 @@ impl MainModel {
         &mut self,
         sender: &ComponentSender<MainModel>,
     ) -> std::result::Result<bool, Error> {
-        // JS 初始化后首次请求，同步数据库配置到前端（供 DB 选择弹窗使用）
+        // JS 初始化后首次请求，同步数据库配置和模型就绪状态到前端
         let configs = self.settings.db_configs.clone();
         self.js_set_db_configs(&configs);
+        self.notify_model_status();
         let client = self.client.clone();
         let sender = sender.clone();
         std::thread::spawn(move || {
@@ -1688,7 +1689,33 @@ impl MainModel {
         self.js_set_status("设置已更新");
         let backend_for_js = self.settings.backend_url.clone();
         self.js_set_backend(&backend_for_js);
+        self.notify_model_status();
         Ok(true)
+    }
+
+    /// 把当前启用模型是否完整同步给欢迎页；未配置/缺字段时给出可操作提示。
+    fn notify_model_status(&mut self) {
+        let (ready, name, message) = match self.settings.active_model_config() {
+            Some(model) => {
+                let ready = !model.model_url.trim().is_empty()
+                    && !model.model_type.trim().is_empty();
+                let message = if ready {
+                    String::new()
+                } else {
+                    format!(
+                        "模型「{}」配置不完整，请补全 API URL 和模型名称",
+                        model.name
+                    )
+                };
+                (ready, model.name, message)
+            }
+            None => (
+                false,
+                String::new(),
+                "还没有启用模型，生成图表前需要先配置模型".to_string(),
+            ),
+        };
+        self.js_set_model_status(ready, &name, &message);
     }
 
     /// 数据库配置被删除后，清掉输入区里已失效的选中项，避免下一次任务引用不存在的连接。
@@ -1856,6 +1883,7 @@ impl MainModel {
             Ok(()) => {
                 let configs = self.settings.model_configs.clone();
                 self.js_set_model_configs(&configs);
+                self.notify_model_status();
                 self.js_show_toast("已切换模型", "success");
             }
             Err(e) => {
@@ -1894,6 +1922,7 @@ impl MainModel {
                 Ok(()) => {
                     let configs = self.settings.model_configs.clone();
                     self.js_set_model_configs(&configs);
+                    self.notify_model_status();
                 }
                 Err(e) => {
                     self.js_show_toast(&format!("保存失败: {}", e), "error");

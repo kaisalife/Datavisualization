@@ -147,6 +147,9 @@ $env:BACKEND_URL="http://localhost:5000"
 - **聊天滚动只在贴底时跟随**：`utils.js:isNearBottom()`（阈值 80px）维护 `state.followTail`；用户上滑后
   新内容只累加 `state.unread` 并显示「回到最新」按钮，不抢滚动。只有发送消息/点按钮才
   `scrollToBottom({force:true})`。按钮的 `bottom` 由 `ResizeObserver` 跟随输入区高度，别写死像素。
+- **欢迎页模型就绪提示**：Rust 在 `loadHistory` 和模型增删改/启用后调用 `js_set_model_status`；
+  未启用或 API URL/模型名不完整时显示 `#welcomeSetupHint`，点击直达设置「模型」页签。
+  新增模型保存路径要补 `notify_model_status()`，否则欢迎页提示不会刷新。
 - **日志/时间线/计费按帧批量**：`appendLog` 只入队，`_flushLogs` 在一个 rAF 里拼 `DocumentFragment`；
   每任务 DOM 上限 `LOG_DOM_MAX=500`、`TRACE_DOM_MAX=400`，完整日志缓冲 `LOG_BUFFER_MAX=3000`。
   不要改回逐条 `appendChild`（300 条日志实测 222ms → 1ms）。完成时日志面板自动收起
