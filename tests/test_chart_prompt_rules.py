@@ -99,6 +99,23 @@ def test_generate_prompt_uses_real_treemap_class_name():
     assert "from pyecharts.charts import Treemap" not in agent_generate_chart_prompt
 
 
+def test_generate_prompt_explains_heatmap_api():
+    """HeatMap 没有 add()，数据必须是 [x_index, y_index, value] 三元组。"""
+    assert "from pyecharts.charts import HeatMap" in agent_generate_chart_prompt
+    assert "[[x_index, y_index, value], ...]" in agent_generate_chart_prompt
+    assert "HeatMap.add(" not in agent_generate_chart_prompt
+    assert "空值直接不放入数据" in agent_generate_chart_prompt
+    assert "visualmap_opts" in agent_generate_chart_prompt
+
+
+def test_generate_prompt_explains_funnel_order_and_scale():
+    """Funnel 默认按值排序，且默认量程 100；原始计数必须显式纠正。"""
+    assert "from pyecharts.charts import Funnel" in agent_generate_chart_prompt
+    assert 'sort_="none"' in agent_generate_chart_prompt
+    assert "max_=max(values)" in agent_generate_chart_prompt
+    assert "reversal_axis()" in agent_generate_chart_prompt
+
+
 def test_designer_prompt_requires_varied_chart_types():
     """规划阶段要避免所有图都用 Bar，并给出图表选择口径。"""
     for keyword in (

@@ -185,13 +185,15 @@ def _split_long_with_dimension(
     category_order = list(dict.fromkeys(str(v) for v in df[dim_col].dropna()))
 
     for measure in measure_cols:
-        pivot = df.pivot_table(
-            index=time_col,
-            columns=dim_col,
-            values=measure,
-            aggfunc=_measure_agg(measure),
-            dropna=False,
-        )
+        # groupby + unstack 保留「时间×维度」空组合为 NaN。
+        # pivot_table(dropna=False) 在 sum 聚合下会把没有观测的组合填成 0，
+        # 对热力图/控制图是错误语义（0 表示真实为零，不是没有数据）。
+        grouped = df.groupby([time_col, dim_col], dropna=False)[measure]
+        if _measure_agg(measure) == "sum":
+            # 全 NaN 组要保留 NaN；普通 sum 会返回 0。
+            pivot = grouped.sum(min_count=1).unstack(dim_col)
+        else:
+            pivot = grouped.mean().unstack(dim_col)
         pivot = pivot.reindex(time_order)
         pivot.columns = [
             f"{col}_" if str(col) == str(time_col) else str(col)

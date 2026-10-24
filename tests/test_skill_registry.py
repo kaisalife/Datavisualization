@@ -157,6 +157,88 @@ def test_require_keywords_meta_is_read_from_frontmatter():
     assert "帕累托" in skill.metadata.get("user_keywords")
 
 
+# ---------- 时段热力 / 转化漏斗（P0 第二批） ----------
+
+
+def _categorical_series(
+    tmp_path: Path,
+    *,
+    rows: int = 5,
+    columns: list[str] | None = None,
+) -> SemanticSeries:
+    columns = columns or ["到达人数"]
+    return SemanticSeries(
+        series_id="growth.环节",
+        name="growth.环节",
+        axis_kind="categorical_comparison",
+        row_label_column="环节",
+        column_label_columns=columns,
+        data_path=str(tmp_path / "funnel.parquet"),
+        source_table="growth",
+        description="注册转化环节到达人数",
+        extra_semantics={
+            "shape": {
+                "rows": rows,
+                "row_labels": rows,
+                "time_like": False,
+                "measure_count": len(columns),
+            },
+            "source_kind": "file",
+        },
+    )
+
+
+def test_temporal_heatmap_skill_requires_scenario_keywords(tmp_path: Path):
+    registry = get_skill_registry()
+    hours = [f"{hour:02d}时" for hour in range(8, 20)]
+    heatmap_series = _series(tmp_path, rows=28, columns=hours)
+
+    selected = registry.select(
+        plan={"chart_type": "Heatmap", "analysis_task": "relationship"},
+        series=heatmap_series,
+        user_prompt="工作日和周末的客流高峰在哪些时段？想看看时段热力分布",
+    )
+    assert any(skill.name == "temporal-heatmap" for skill in selected)
+
+    plain = registry.select(
+        plan={"chart_type": "Heatmap", "analysis_task": "relationship"},
+        series=heatmap_series,
+        user_prompt="各城市销售额排行",
+    )
+    assert all(skill.name != "temporal-heatmap" for skill in plain)
+
+
+def test_funnel_skill_requires_conversion_keywords(tmp_path: Path):
+    registry = get_skill_registry()
+    funnel_series = _categorical_series(tmp_path, rows=5)
+
+    selected = registry.select(
+        plan={"chart_type": "Funnel", "analysis_task": "composition"},
+        series=funnel_series,
+        user_prompt="帮我分析从访问到支付的转化情况，看看每个环节流失了多少",
+    )
+    assert any(skill.name == "funnel-conversion" for skill in selected)
+
+    plain = registry.select(
+        plan={"chart_type": "Funnel", "analysis_task": "composition"},
+        series=funnel_series,
+        user_prompt="各城市销售额排行",
+    )
+    assert all(skill.name != "funnel-conversion" for skill in plain)
+
+
+def test_temporal_and_funnel_skills_expose_valid_metadata():
+    registry = get_skill_registry()
+    for name in ("temporal-heatmap", "funnel-conversion"):
+        skill = registry.get(name)
+        assert skill is not None, name
+        assert skill.metadata.get("require_keywords") is True
+        assert isinstance(skill.metadata.get("user_keywords"), list)
+        assert len(skill.metadata["user_keywords"]) >= 5
+    assert "Heatmap" in (registry.get("temporal-heatmap").metadata.get("chart_types") or [])
+    assert "Funnel" in (registry.get("funnel-conversion").metadata.get("chart_types") or [])
+
+
 def test_empty_skill_directory_is_safe(tmp_path: Path):
     registry = SkillRegistry(tmp_path)
     assert registry.index_text() == "(无技能)"
@@ -231,7 +313,13 @@ def test_multiline_user_keywords_are_parsed_as_list():
     """frontmatter 的折行关键词列表必须解析成 list，不能退化成字符串。"""
     registry = get_skill_registry()
 
-    for name in ("pareto-quality", "gauge-kpi-snapshot", "spc-stability"):
+    for name in (
+        "pareto-quality",
+        "gauge-kpi-snapshot",
+        "spc-stability",
+        "temporal-heatmap",
+        "funnel-conversion",
+    ):
         keywords = registry.get(name).metadata.get("user_keywords")
         assert isinstance(keywords, list), (name, type(keywords), keywords)
         assert len(keywords) >= 5

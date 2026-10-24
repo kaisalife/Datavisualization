@@ -209,6 +209,24 @@ def test_long_table_pivots_dimension_over_time():
     assert spec["df"]["上海"].tolist() == [90, 95, 110]
 
 
+def test_long_table_pivot_keeps_missing_combinations_as_nan():
+    """没有观测的时间×维度组合必须保留 NaN，不能因为 sum 聚合被填成 0。"""
+    df = pd.DataFrame(
+        {
+            "月份": ["1月", "1月", "2月"],
+            "城市": ["北京", "上海", "北京"],
+            "销售额": [100, 90, 110],
+        }
+    )
+
+    spec = split_raw_table(df, "sparse_pivot")[0]
+
+    assert spec["column_label_columns"] == ["北京", "上海"]
+    assert spec["df"]["北京"].tolist() == [100, 110]
+    assert spec["df"]["上海"].tolist()[0] == 90
+    assert pd.isna(spec["df"]["上海"].tolist()[1])
+
+
 def test_long_table_multiple_measures_make_one_series_each():
     df = pd.DataFrame(
         {

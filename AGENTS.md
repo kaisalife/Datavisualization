@@ -42,8 +42,8 @@
 # venv 已装好 pytest / pytest-asyncio；换机器时再装
 .venv\Scripts\python.exe -m pip install pytest pytest-asyncio pytest-cov
 
-.venv\Scripts\python.exe -m pytest                                      # 默认核心链路（当前 101 passed）
-.venv\Scripts\python.exe -m pytest -o addopts="" -m "not needs_llm and not needs_network" -q  # 完整免 LLM 回归（414 passed / 24 deselected）
+.venv\Scripts\python.exe -m pytest                                      # 默认核心链路（当前 407 passed）
+.venv\Scripts\python.exe -m pytest -o addopts="" -m "not needs_llm and not needs_network" -q  # 完整免 LLM 回归（714 passed / 33 deselected）
 .venv\Scripts\python.exe -m pytest tests/test_refactor_smoke.py -q       # 核心：接入/plan 冒烟
 .venv\Scripts\python.exe -m pytest tests/test_multimodal_tabularize.py -o addopts="" -q  # 扩展：多模态抽表
 .venv\Scripts\python.exe -m pytest tests/test_service_hardening.py -o addopts="" -q      # 扩展：探针 + 任务回收
@@ -297,9 +297,12 @@ $env:BACKEND_URL="http://localhost:5000"
 - 当前技能：`high-frequency-timeseries`（股票秒级/传感器高频：聚合/采样）、
   `financial-candlestick`（OHLC/K 线）、`many-series-timeseries`（多设备 Top-N）、
   `multimodal-extracted-table`（图片/PDF/Office 抽表：保真表头/单位，不臆造缺失值）、
+  `data-view-usage`（现有 series 缺视角时用 `describe_dataset` + `run_view` 造派生系列）、
   `pareto-quality`（帕累托/主次因素：Bar 排行 + 累计占比双轴 Line + 80% 参考线）、
   `gauge-kpi-snapshot`（单对象单指标达标率/完成率：Gauge + 阈值配色，同一指标只出一张）、
-  `spc-stability`（过程稳定性：X-MR 控制限 + 超限点 markPoint）；后四个都带
+  `spc-stability`（过程稳定性：X-MR 控制限 + 超限点 markPoint）、
+  `temporal-heatmap`（时段×星期二维矩阵：日期/小时透视、空 bucket 不补 0）、
+  `funnel-conversion`（转化递减：Funnel 保持业务环节顺序、按会话去重）；后五个都带
   `require_keywords` 门控。
 - frontmatter 的 `user_keywords` **支持折行**（多行行内数组）；解析器会拼到 `]` 为止。
   `matches()` 会对传入的 chart_type/analysis_task 再做一次归一化；关键词匹配前统一拆成
@@ -313,8 +316,10 @@ $env:BACKEND_URL="http://localhost:5000"
   `tests/test_file/test_industry_e2e.py`（needs_llm 手工档，重放 success 代码断言
   chart.options 的业务口径：聚合总量/排序/累计占比终点/参考线/双轴/类目保真）。
   已交付：`pareto_quality`（双轴+80% 线）、`gauge_kpi`（96.0% 完成率）、
-  `spc_stability`（30 卷面密度、X-MR 控制限、3 个超限点）。整体规划见
-  `docs/行业场景扩展规划.md`（P0 还剩时段热力/漏斗待做）。
+  `spc_stability`（30 卷面密度、X-MR 控制限、3 个超限点）、
+  `temporal_heatmap`（7×12 矩阵、周六 10 时空 bucket 不补 0）、
+  `funnel_conversion`（5 环节业务顺序、原始人数、`sort_="none"`）。整体规划见
+  `docs/行业场景扩展规划.md`（P0 已全部交付，P1 待做）。
 - series 的 `extra_semantics` 带 `source_kind` / `source_path`，技能可按数据来源选择；
   不要把“图片/PDF 就特殊处理”写进图表代码。
 - 技能是场景工作流，RAG 是 pyecharts API 示例，两者互补：技能告诉你“怎么处理这类数据”，
@@ -595,6 +600,9 @@ DDL、多语句（`select 1; drop table x`）在 `validate_source_configs` 阶�
 `城市 / 月份 / 销售额` 这类「时间 + 维度 + 指标」长表，不再把不同城市混成一条时间线：
 
 - 维度类别 ≤12：透视成 `时间 × 类别` 宽表，一条 series 多列（多折线）；
+- 透视后**没有观测的时间×类别组合保留 NaN**：`groupby(...).sum(min_count=1)` / `mean()`
+  再 `unstack`，不要用 `pivot_table(dropna=False)` 的 sum（会把空组合填成 0）。
+  热力图/控制图必须区分「缺失」和「真实为零」，否则空 bucket 会画成 0；
 - 类别 >12：按维度聚合排行（率/均价取平均，其余求和），最多 20 行；
 - **宽表「时间 + 多个指标」保留在同一条 series**（如多设备温度），planner 才能在同一张图
   比较多条指标；只有长表透视时多个指标才各一条 series；多个维度选基数最小且 ≥2 的维度；
@@ -608,7 +616,7 @@ DDL、多语句（`select 1; drop table x`）在 `validate_source_configs` 阶�
   `星期一…星期日`；中文数字只在时间标签/序数/逐位年份上下文展开，不改写「统一」等普通词。
 
 回归：`tests/test_series_split.py`（透视、自然时间序、中文月份/季度/星期、多指标、多维度、
-高基数排行、重复单元格聚合）。
+高基数排行、重复单元格聚合、空组合保留 NaN）。
 
 ## 数据接入内存护栏（CSV/TSV/Excel）
 

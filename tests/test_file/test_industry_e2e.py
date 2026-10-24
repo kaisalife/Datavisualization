@@ -1,4 +1,4 @@
-"""行业场景端到端回归（真实模型）——帕累托 / 主次因素分析。
+"""行业场景端到端回归（真实模型）——P0 五个行业技能。
 
 默认测试集排除 needs_llm；显式运行：
 
@@ -6,13 +6,15 @@
         -o addopts="" -m "needs_llm and integration" -q -s
 
 用例按 docs/行业场景扩展规划.md §4.1 设计（业务系统原始导出 + 业务话术 +
-业务验收），基准数字见 tests/fixtures/industry/pareto_quality/README.md。
+业务验收），基准数字见各 fixture 的 README.md。
 
 验收口径（业务结果优先，不数 HTML token）：
 
-- 生成代码完成聚合：Bar 数量合计 = 102、降序、11 类目（划伤/表面划伤不合并）；
-- Line 累计占比单调不减且终点 ≈ 100；
-- 双轴形态（两张叠加或合并后两套 yAxis）、80% 参考线存在。
+- 帕累托：Bar 合计 102、降序、11 类目；累计占比终点 ≈100；双轴 + 80% 线；
+- KPI：Gauge 96.0% 完成率；
+- SPC：X-MR 控制限、3 个超限点；
+- 时段热力：7×12 矩阵、周六 10 时空 bucket 不补 0、visualMap 存在；
+- 转化漏斗：5 环节业务顺序、原始人数、`sort_="none"`、`max_` 不小于 120000。
 """
 from __future__ import annotations
 
@@ -327,3 +329,155 @@ async def test_spc_control_chart_end_to_end(real_agent, tmp_path: Path):
     x_node = (x_axis[0] if isinstance(x_axis, list) else x_axis) or {}
     x_data = x_node.get("data") or []
     assert 29 <= len(x_data) <= 30, x_data
+
+
+# ---------------------------------------------------------------------------
+# 时段×星期热力矩阵场景
+# ---------------------------------------------------------------------------
+
+HEATMAP_FIXTURE = (
+    Path(__file__).resolve().parents[1]
+    / "fixtures" / "industry" / "temporal_heatmap" / "traffic_week_hour.csv"
+)
+HEATMAP_PROMPT = "工作日和周末的客流高峰在哪些时段？想看看时段热力分布"
+
+
+def _heatmap_points(series: dict) -> list[tuple[int, int, object]]:
+    points: list[tuple[int, int, object]] = []
+    for item in series.get("data") or []:
+        if isinstance(item, dict):
+            item = item.get("value")
+        if isinstance(item, (list, tuple)) and len(item) >= 3:
+            points.append((int(item[0]), int(item[1]), item[2]))
+    return points
+
+
+async def test_temporal_heatmap_end_to_end(real_agent, tmp_path: Path):
+    profile = await ingest(
+        DataSource(kind="file", path=str(HEATMAP_FIXTURE), name="人民广场站客流")
+    )
+    model_ = SimpleNamespace(
+        user_prompt=HEATMAP_PROMPT,
+        file_paths=[str(HEATMAP_FIXTURE)],
+        config=None,
+        mcp_prompt="",
+        skill_prompt="",
+        model_type="deepseek",
+    )
+
+    result = await run_agent_pipeline(
+        real_agent, model_, profile, tmp_path, task_id=None, max_iterations=18
+    )
+    logs = result["agent_logs"]
+    assert result["successful_charts"], "未产出任何图表:\n" + "\n".join(logs[-10:])
+
+    heatmap_charts = [
+        chart for chart in result["successful_charts"]
+        if str((chart.get("plan") or {}).get("chart_type", "")).lower() == "heatmap"
+    ]
+    assert heatmap_charts, "时段×星期语义应选 Heatmap: " + "\n".join(logs[-10:])
+
+    code_files = sorted(tmp_path.glob("**/code/*success*.py"))
+    assert code_files, f"没有 success 代码: {logs[-10:]}"
+    all_options = _replay_chart_options(code_files, tmp_path, "heatmap_replay")
+
+    pair = next(
+        (
+            (opts, series_node)
+            for opts in all_options
+            for series_node in _series_nodes(opts)
+            if str(_opts_dict(series_node).get("type")) == "heatmap"
+        ),
+        None,
+    )
+    assert pair is not None, "成功代码里没有 heatmap series"
+    heatmap_options, heatmap_series = pair
+
+    # 1) 二维矩阵：x=12 个时段，y=7 个星期
+    x_axis = heatmap_options.get("xAxis")
+    x_node = (x_axis[0] if isinstance(x_axis, list) else x_axis) or {}
+    x_data = [str(v) for v in (x_node.get("data") or [])]
+    y_axis = heatmap_options.get("yAxis")
+    y_node = (y_axis[0] if isinstance(y_axis, list) else y_axis) or {}
+    y_data = [str(v) for v in (y_node.get("data") or [])]
+    assert len(x_data) == 12, x_data
+    assert len(y_data) == 7, y_data
+    assert x_data[0].endswith("时") and x_data[-1].endswith("时"), x_data
+    assert y_data == ["周一", "周二", "周三", "周四", "周五", "周六", "周日"], y_data
+
+    # 2) 空 bucket 不补 0：周六 10时（x=2, y=5）要么缺失，要么不是 0
+    points = _heatmap_points(_opts_dict(heatmap_series))
+    assert 80 <= len(points) <= 84, len(points)
+    missing = [value for x, y, value in points if x == 2 and y == 5]
+    assert all(value is None or float(value) != 0 for value in missing), missing
+
+    # 3) visualMap 必须存在且量程来自数据
+    visual = heatmap_options.get("visualMap")
+    visual_node = _opts_dict(visual[0] if isinstance(visual, list) else visual) or {}
+    assert visual_node, visual
+    assert float(visual_node.get("max") or 0) > 0, visual_node
+
+
+# ---------------------------------------------------------------------------
+# 转化漏斗场景
+# ---------------------------------------------------------------------------
+
+FUNNEL_FIXTURE = (
+    Path(__file__).resolve().parents[1]
+    / "fixtures" / "industry" / "funnel_conversion" / "signup_funnel.csv"
+)
+FUNNEL_PROMPT = "帮我分析从访问到支付的转化情况，看看每个环节流失了多少"
+
+
+async def test_funnel_conversion_end_to_end(real_agent, tmp_path: Path):
+    profile = await ingest(
+        DataSource(kind="file", path=str(FUNNEL_FIXTURE), name="注册转化环节")
+    )
+    model_ = SimpleNamespace(
+        user_prompt=FUNNEL_PROMPT,
+        file_paths=[str(FUNNEL_FIXTURE)],
+        config=None,
+        mcp_prompt="",
+        skill_prompt="",
+        model_type="deepseek",
+    )
+
+    result = await run_agent_pipeline(
+        real_agent, model_, profile, tmp_path, task_id=None, max_iterations=18
+    )
+    logs = result["agent_logs"]
+    assert result["successful_charts"], "未产出任何图表:\n" + "\n".join(logs[-10:])
+
+    funnel_charts = [
+        chart for chart in result["successful_charts"]
+        if str((chart.get("plan") or {}).get("chart_type", "")).lower() == "funnel"
+    ]
+    assert funnel_charts, "转化/环节语义应选 Funnel: " + "\n".join(logs[-10:])
+
+    code_files = sorted(tmp_path.glob("**/code/*success*.py"))
+    assert code_files, f"没有 success 代码: {logs[-10:]}"
+    all_options = _replay_chart_options(code_files, tmp_path, "funnel_replay")
+
+    funnel = next(
+        (
+            series_node
+            for opts in all_options
+            for series_node in _series_nodes(opts)
+            if str(_opts_dict(series_node).get("type")) == "funnel"
+        ),
+        None,
+    )
+    assert funnel is not None, "成功代码里没有 funnel series"
+    funnel_dict = _opts_dict(funnel)
+
+    # 1) 业务顺序与原始人数（不能按值重排、不能换成百分比）
+    data = []
+    for item in funnel_dict.get("data") or []:
+        raw = _opts_dict(item)
+        data.append((str(raw.get("name") or ""), float(raw.get("value") or 0)))
+    assert [name for name, _ in data] == ["访问", "注册", "激活", "下单", "支付"], data
+    assert [value for _, value in data] == [120000.0, 48000.0, 21600.0, 6480.0, 4860.0], data
+
+    # 2) 显式保持顺序 + 原始计数满量程
+    assert str(funnel_dict.get("sort") or "") == "none", funnel_dict.get("sort")
+    assert float(funnel_dict.get("max") or 0) >= 120000, funnel_dict.get("max")

@@ -106,7 +106,14 @@ agent_generate_chart_prompt = """
 - `Treemap`：pyecharts 的类名是 `TreeMap`（大写 M），用
   `from pyecharts.charts import TreeMap`；数据传 `[{{"value": 数值, "name": 类别}}]`；
   类名不要写成 `Treemap`（会 ImportError），也不要在类别很多时改用看不清的饼图。
-- `Heatmap`：用 `HeatMap`，数据传 `[x_index, y_index, value]`，并设置 visualmap。
+- `Heatmap`：用 `from pyecharts.charts import HeatMap`（类名大写 M），
+  `.add_xaxis(时段)` + `.add_yaxis(系列名, 星期, [[x_index, y_index, value], ...])`；
+  空值直接不放入数据，不要补 0；必须设置
+  `visualmap_opts=opts.VisualMapOpts(min_=..., max_=...)`，不要把量程写死为 100。
+- `Funnel`：用 `from pyecharts.charts import Funnel`，数据传 `[[环节, 人数], ...]`；
+  要保持业务环节顺序时显式写 `sort_="none"`（默认按值排序会打乱环节）；
+  原始人数必须设置 `max_=max(values)`，否则默认 100 会把大数压扁；
+  第一步放在顶部，不要用 `reversal_axis()` 倒置。
 - 其他类型严格按 RAG 参考文档的真实 API 写，拿不准时优先用 Bar/Line/Pie/Scatter。
 
 ## 输出
