@@ -300,6 +300,7 @@ function renderContextCards(container, cards, options) {
 
 // ===== Chart Viewer 全屏查看器 =====
 function openChartViewer(item) {
+  state.viewerChart = item || null;
   document.getElementById('cvTitle').textContent = item.title || item.chartType || '图表预览';
   const cvIframe = document.getElementById('cvIframe');
   const nextSrc = item.path || '';
@@ -338,6 +339,21 @@ function openChartViewer(item) {
 function closeChartViewer() {
   document.getElementById('chartViewer').classList.remove('show');
   document.getElementById('cvIframe').src = '';
+  state.viewerChart = null;
+}
+
+// 查看器里的「优化」入口：关掉查看器后把当前图表设为优化目标，只跑优化 agent
+function optimizeCurrentChart() {
+  const item = state.viewerChart;
+  if (!item || !item.chartId) {
+    window.app.showToast('这张图缺少图表 ID，无法进入优化模式', 'info');
+    return;
+  }
+  const chartId = item.chartId;
+  const title = item.title || chartId;
+  closeChartViewer();
+  setOptimizeTarget(chartId, title);
+  window.app.showToast('已进入优化模式，请描述要调整的地方', 'info');
 }
 
 function cvTab(tab, el) {

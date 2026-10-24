@@ -166,6 +166,9 @@ $env:BACKEND_URL="http://localhost:5000"
 - **图表卡片快捷操作**：hover / `:focus-within` 显示「查看 / 优化 / 导出 / 定位」；动作按钮必须
   `stopPropagation`，导出/定位直接传 `chartId`，不要从 iframe src 反解析。操作栏隐藏时要
   `pointer-events:none`，否则会拦截卡片点击；触屏 `@media(hover:none)` 常显。
+- **查看器优化入口**：`openChartViewer(item)` 记录 `state.viewerChart`；工具栏「优化」先
+  `closeChartViewer()` 再 `setOptimizeTarget(chartId, title)`，只跑优化 agent，不重跑数据接入/规划；
+  关闭查看器时清空 `viewerChart`。
 - **列表用事件委托**：对话列表/文件树不再拼内联 `onclick`，改 `data-action` / `data-id` /
   `data-add-path`，由容器统一处理；行加 `role="button" tabindex="0"`，Enter/Space 与点击等价。
   搜索输入 120ms 防抖（`filterConversations` / `filterFiles`）；多选只更新单行，不重建整个列表。

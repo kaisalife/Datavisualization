@@ -33,6 +33,7 @@ const state = {
   activeTaskEl: null,
   activeLogs: [],
   lastChartData: null,
+  viewerChart: null,      // 当前全屏查看的图表（查看器「优化」按钮用）
   backendUrl: '',
   config: null,
   conversationId: null,   // 当前对话 ID（资产面板按它加载）
