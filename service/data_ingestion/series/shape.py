@@ -160,6 +160,14 @@ def suggest_chart_types(
     non_negative = bool(shape.get("non_negative", True))
     time_like = kind == "time_series" or bool(shape.get("time_like"))
 
+    # 单值单指标：不要硬推柱状/饼图；KPI 场景通常更适合仪表盘
+    if n == 1 and measures == 1 and non_negative and not time_like:
+        return (
+            ["Bar"],
+            ["Gauge"],
+            "只有一个数值指标：普通单值展示用柱状图；若是指标达标率/完成率，仪表盘更合适",
+        )
+
     if time_like:
         if n >= 3:
             return (

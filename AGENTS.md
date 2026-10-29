@@ -535,6 +535,8 @@ tooltip 富文本 JsCode、dataZoom）。与按图表类型组织的主知识库
     target 控制。用户明确点名类型时（explicit）仍以点名为准；
   - 没有行标签、只有一列数值的 generic series 按“一组观测值”处理，推荐并为分布补 Histogram/Boxplot，
     不再强行当类别柱状图；
+  - 单值单指标（rows=1、measure=1、非时间）不再推荐 Pie：普通单值展示用 Bar，同时把
+    Gauge 放进备选；用户提到达标率/完成率时由 `gauge-kpi-snapshot` 技能接管；
   - 用户明确点名类型（“柱状图”“饼图”…）不自动改；用户说“画两个图”是硬上限；数据只支持一个角度时宁可少画。
   - 宽表多指标保留在同一条 series；LLM 规划失败时 trend fallback 最多取前 8 个指标
     （`_FALLBACK_MAX_SERIES`），避免上千个设备列塞进 plan/prompt；正常路径由 many-series 技能选 Top-N。

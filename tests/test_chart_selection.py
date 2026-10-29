@@ -94,6 +94,18 @@ def many_category_series(tmp_path: Path) -> SemanticSeries:
 
 
 @pytest.fixture
+def single_value_series(tmp_path: Path) -> SemanticSeries:
+    """单行单指标：KPI 快照，不应被强推成饼图/普通类别柱状图。"""
+    df = pd.DataFrame({
+        "指标": ["本月完成率"],
+        "数值": [96.0],
+    })
+    return _series(
+        tmp_path, df, "categorical_comparison", "指标", ["数值"], "kpi.单值"
+    )
+
+
+@pytest.fixture
 def numeric_distribution_series(tmp_path: Path) -> SemanticSeries:
     """没有行标签的单列数值：应看分布，而不是当成类别柱状图。"""
     df = pd.DataFrame({
@@ -316,6 +328,17 @@ def test_gauge_plan_from_skill_is_preserved(tmp_path: Path):
     types = [normalize_chart_type(plan["chart_type"]) for plan in result]
     assert "gauge" in types, types
     assert chart_family("Gauge") == "other"
+
+
+def test_single_value_offers_gauge_alternative(single_value_series: SemanticSeries):
+    advice = recommend_chart_types(single_value_series, "看看本月完成情况")
+
+    assert advice["recommended"][0] == "Bar"
+    assert "Gauge" in advice["alternatives"]
+    assert "Pie" not in advice["alternatives"]
+    assert "仪表盘" in advice["reason"]
+    assert advice["shape"]["rows"] == 1
+    assert advice["shape"]["measure_count"] == 1
 
 
 def test_generic_single_numeric_recommends_distribution(
