@@ -101,6 +101,12 @@ function escAttr(s) {
   return String(s).replace(/\\/g,'\\\\').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/'/g,'&#39;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 }
 
+// 下载文件名：去掉 Windows 非法字符，保留中文；空值回退 export
+function _dpSafeFilename(name, ext) {
+  const base = String(name == null ? 'export' : name).replace(/[\\/:*?"<>|]/g, '_').trim() || 'export';
+  return base + (ext || '');
+}
+
 // ---- 剪贴板：优先异步 API，不可用时退回隐藏 textarea + execCommand ----
 function copyText(text) {
   if (navigator.clipboard && navigator.clipboard.writeText) {

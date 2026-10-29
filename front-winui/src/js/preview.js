@@ -40,11 +40,6 @@ function downloadDataExport(url, filename) {
   sendToRust('downloadDataExport', { url: url, filename: filename || 'export.csv' });
 }
 
-function _dpSafeFilename(name, ext) {
-  const base = String(name == null ? 'export' : name).replace(/[\\/:*?"<>|]/g, '_').trim() || 'export';
-  return base + (ext || '');
-}
-
 const DP_MAX_PREVIEW_ROWS = 200;
 
 function _dpPreviewTable(profile) {

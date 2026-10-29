@@ -165,6 +165,7 @@ function renderAssets() {
         '<span class="asset-version-actions">' +
           '<button type="button" class="asset-action-btn" data-action="view" data-chart="' + escAttr(item.chart_id) + '" data-title="' + escAttr(title) + '" data-type="' + escAttr(type) + '" data-tip="全屏查看这张图" aria-label="查看图表">查看</button>' +
           '<button type="button" class="asset-action-btn primary" data-action="optimize" data-chart="' + escAttr(item.chart_id) + '" data-title="' + escAttr(title) + '" data-tip="把这张图加入输入区，发送修改要求（只重新渲染这张图）" aria-label="优化这张图表">优化</button>' +
+          '<button type="button" class="asset-action-btn" data-action="data" data-chart="' + escAttr(item.chart_id) + '" data-title="' + escAttr(title) + '" data-tip="下载这张图使用的明细 CSV" aria-label="下载图表明细数据">数据</button>' +
         '</span>';
       html += '<div class="asset-version-row' + (checked ? ' selected' : '') + '" data-chart-row="' + escAttr(item.chart_id) + '"' +
         (state.assetSelectMode ? ' tabindex="0" role="button" aria-label="选择版本 ' + escAttr(title) + ' ' + escAttr(_assetVersionLabel(item.version)) + '"' : '') + '>' +
@@ -271,6 +272,12 @@ function optimizeAssetChart(chartId, title) {
   window.app.showToast('已加入输入区，输入优化要求后发送', 'info');
 }
 
+function downloadAssetData(chartId, title) {
+  if (!chartId) return;
+  const filename = _dpSafeFilename(title || chartId, '.csv');
+  downloadDataExport('/api/chart-data/' + encodeURIComponent(chartId), filename);
+}
+
 (function initAssetListEvents() {
   const list = document.getElementById('assetList');
   if (!list) return;
@@ -282,6 +289,7 @@ function optimizeAssetChart(chartId, title) {
       const title = btn.getAttribute('data-title') || chartId;
       if (action === 'view') openAssetChart(chartId, title, btn.getAttribute('data-type') || '');
       else if (action === 'optimize') optimizeAssetChart(chartId, title);
+      else if (action === 'data') downloadAssetData(chartId, title);
       return;
     }
     const row = ev.target.closest ? ev.target.closest('.asset-version-row[data-chart-row]') : null;

@@ -169,6 +169,9 @@ $env:BACKEND_URL="http://localhost:5000"
 - **查看器优化入口**：`openChartViewer(item)` 记录 `state.viewerChart`；工具栏「优化」先
   `closeChartViewer()` 再 `setOptimizeTarget(chartId, title)`，只跑优化 agent，不重跑数据接入/规划；
   关闭查看器时清空 `viewerChart`。
+- **图表数据导出**：`GET /api/chart-data/<chart_id>` 从资产 `data_path` 读 parquet 返回
+  UTF-8 BOM CSV；查看器工具栏「数据」与资产页「数据」按钮走 `downloadDataExport`。
+  Rust 侧 `download_export` 只允许 `/api/data-profile/export` 与 `/api/chart-data/` 前缀。
 - **列表用事件委托**：对话列表/文件树不再拼内联 `onclick`，改 `data-action` / `data-id` /
   `data-add-path`，由容器统一处理；行加 `role="button" tabindex="0"`，Enter/Space 与点击等价。
   搜索输入 120ms 防抖（`filterConversations` / `filterFiles`）；多选只更新单行，不重建整个列表。
@@ -874,6 +877,7 @@ runtime/charts/<首个上传文件 stem>/          # 可用 CHARTS_DIR 覆盖
 - 图表生成失败进入 debug 循环（最多 3 次），用 `service/pipeline/chart_debugger.py` 分析错误
 - 不要静默吞掉异常：错误信息必须回传到 `failed_plans` / task 状态
 - 接口错误统一返回 `{"detail": "..."}`；`ConfigError` / `ServiceError` 已在 `app.py` 注册全局处理器
+- `HTTPException`（404/405 等）单独处理并保留原状态码，不要被兜底 `Exception` 处理器吞成 500
 - `SERVICE_API_KEY` 为空 = 不鉴权；非空时请求需带 `X-API-Key`
 - **stdout 可能是 GBK**：服务输出重定向到文件/管道时 Python 按系统 locale 编码，日志或异常里一旦出现
   emoji/生僻字就 `UnicodeEncodeError`，任务直接失败。`app.py` 启动即调 `_force_utf8_stdio()` 把
@@ -920,6 +924,9 @@ MCP 的 `run_code` 工具都走它）：
   `<原 plan_id>_opt<N>`（`origin_chart_id` 指向原图，`version` 递增），原图/原代码
   **永不覆盖**。同一任务的图表并发生成（信号量 3），`record_chart` 的读-改-写由
   `_ASSETS_LOCK` 串行化；否则两张图同时完成会互相覆盖，前端就找不到可优化的图。
+- **数据副本持久化**：`record_chart` 会把 series parquet 硬链接/复制到
+  `runtime/charts/<数据集>/data/<series_id>.parquet`，接入会话 24h 清理后二次优化与
+  明细导出仍可用；`source_data_path` 保留原路径。复制失败只记日志，不阻断图表登记。
 - **优化 API**：`POST /api/optimize-chart`（chart_id + user_prompt，202 建任务）；
   资产早失败校验（缺 plan/series/代码直接 4xx）；`GET /api/task-assets/<task_id>`
   返回任务资产卡（title/chart_type/version/origin/root，旧任务从 raw 结果兜底合成）。

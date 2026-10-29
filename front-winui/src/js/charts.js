@@ -378,6 +378,17 @@ function exportCurrentChart() {
   if (m && m[1]) sendToRust('exportChart', { chartId: decodeURIComponent(m[1]) });
 }
 
+// 下载当前图表对应的 series 明细 CSV（后端从资产 data_path 读取）
+function downloadCurrentChartData() {
+  const item = state.viewerChart;
+  if (!item || !item.chartId) {
+    window.app.showToast('这张图缺少图表 ID，无法下载明细', 'info');
+    return;
+  }
+  const filename = _dpSafeFilename(item.title || item.chartId, '.csv');
+  downloadDataExport('/api/chart-data/' + encodeURIComponent(item.chartId), filename);
+}
+
 function revealChartInFolder() {
   const src = document.getElementById('cvIframe').src || '';
   const m = src.match(/\/api\/chart\/(.+)$/);

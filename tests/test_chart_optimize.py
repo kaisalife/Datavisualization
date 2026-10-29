@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 from service.runtime.chart_assets import (
@@ -60,6 +61,47 @@ class TestChartAssets:
         assert assets[0]["plan_id"] == "p1"
         assert assets[0]["chart_type"] == "Line"
         assert assets[0]["version"] == 0
+
+    def test_record_persists_series_data_for_long_term_use(self, output_folder, tmp_path):
+        """接入会话 24h 后会被清理；图表资产必须留一份数据副本。"""
+        source = tmp_path / "session" / "sales.parquet"
+        source.parent.mkdir()
+        pd.DataFrame({"月份": ["1月", "2月"], "销售额": [100, 120]}).to_parquet(
+            source, index=False
+        )
+        chart = _make_chart(output_folder)
+
+        rec = record_chart(
+            output_folder, plan=PLAN, chart_path=str(chart), data_path=str(source)
+        )
+
+        assert rec is not None
+        persisted = Path(rec["data_path"])
+        assert persisted != source
+        assert persisted.is_file()
+        assert persisted.parent == output_folder / "data"
+        assert rec["source_data_path"] == str(source)
+        assert pd.read_parquet(persisted).equals(pd.read_parquet(source))
+
+        # 模拟会话目录被清理，资产数据仍可用
+        source.unlink()
+        assert persisted.is_file()
+        found = find_asset_by_chart_id(chart.name, charts_root=output_folder)
+        assert found is not None and Path(found["data_path"]) == persisted
+
+    def test_record_reuses_same_persisted_data_copy(self, output_folder, tmp_path):
+        source = tmp_path / "session" / "sales.parquet"
+        source.parent.mkdir()
+        pd.DataFrame({"月份": ["1月"], "销售额": [100]}).to_parquet(source, index=False)
+        c1 = _make_chart(output_folder, "chart_p1_a.html")
+        c2 = _make_chart(output_folder, "chart_p1_b.html")
+
+        r1 = record_chart(output_folder, plan=PLAN, chart_path=str(c1), data_path=str(source))
+        r2 = record_chart(output_folder, plan=PLAN, chart_path=str(c2), data_path=str(source))
+
+        assert r1 is not None and r2 is not None
+        assert r1["data_path"] == r2["data_path"]
+        assert len(list((output_folder / "data").glob("*.parquet"))) == 1
 
     def test_record_appends(self, output_folder):
         c1 = _make_chart(output_folder, "chart_p1_a.html")

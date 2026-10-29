@@ -3,13 +3,16 @@
 
 POST /api/generate-chart-with-prompt   提交生成任务
 GET  /api/chart/<chart_id>             获取图表 HTML
+GET  /api/chart-data/<chart_id>        下载图表 series 明细 CSV
 """
+import io
 import json
+import re
 import uuid
 from datetime import datetime
 from pathlib import Path
 
-from flask import Blueprint, request, jsonify, send_from_directory, current_app
+from flask import Blueprint, request, jsonify, send_from_directory, send_file, current_app
 from Entity import GenerateChartWithPromptRequest, ErrorResponse, OptimizeChartRequest
 from api.common import (
     check_api_key, ensure_queue_capacity, get_upload_dir, get_tasks, get_tasks_lock,
@@ -285,6 +288,103 @@ def conversation_assets(conversation_id):
         "task_id": task_id,
         "assets": cards,
     })
+
+
+@chart_bp.route("/chart-data/<chart_id>", methods=["GET"])
+@monitor_response("chart_api:chart_data")
+def get_chart_data(chart_id):
+    """下载图表对应的 series 明细 CSV（图表资产登记的数据副本）。
+
+    数据源优先级由资产记录的 ``data_path`` 决定；新图表会由
+    ``chart_assets.record_chart`` 把 parquet 持久化到
+    ``runtime/charts/<数据集>/data/``，因此接入会话目录被清理后仍可导出。
+    """
+    auth_error = check_api_key()
+    if auth_error:
+        return auth_error
+
+    if not chart_id or "/" in chart_id or "\\" in chart_id or ".." in chart_id:
+        return jsonify(ErrorResponse(detail="Invalid chart ID").model_dump()), 400
+
+    from service.runtime.chart_assets import find_asset_by_chart_id
+
+    asset = find_asset_by_chart_id(chart_id)
+    if asset is None:
+        return jsonify(
+            ErrorResponse(detail=f"未找到图表资产: {chart_id}").model_dump()
+        ), 404
+
+    data_path = str(asset.get("data_path") or "").strip()
+    if not data_path:
+        return jsonify(
+            ErrorResponse(detail="该图表没有可导出的明细数据（自备读取模式）").model_dump()
+        ), 404
+
+    path = Path(data_path)
+    if not path.is_file():
+        return jsonify(
+            ErrorResponse(detail="图表明细数据已不存在，请重新生成图表").model_dump()
+        ), 404
+
+    # 只允许 datasets 会话目录或本图表输出目录下的 data/ 副本
+    from service.data_ingestion.series_manager import get_datasets_root
+
+    from service.runtime.constants import get_charts_dir
+
+    allowed_roots = [get_datasets_root()]
+    output_folder = str(asset.get("output_folder") or "").strip()
+    if output_folder:
+        charts_root = get_charts_dir().resolve()
+        output_root = Path(output_folder).resolve()
+        # assets.json 的 output_folder 只信任 charts 根目录下的真实目录
+        if _is_relative_to(output_root, charts_root):
+            allowed_roots.append(output_root / "data")
+    resolved = path.resolve()
+    if not any(
+        _is_relative_to(resolved, Path(root).resolve())
+        for root in allowed_roots
+        if str(root)
+    ):
+        return jsonify(ErrorResponse(detail="图表数据路径不可用").model_dump()), 400
+
+    try:
+        import pandas as pd
+
+        df = pd.read_parquet(resolved)
+    except Exception as e:
+        logger.warning("chart_data_read_failed", chart_id=chart_id, error=str(e))
+        return jsonify(
+            ErrorResponse(detail=f"读取图表数据失败: {e}").model_dump()
+        ), 500
+
+    csv_bytes = df.to_csv(index=False).encode("utf-8-sig")
+    filename = _chart_data_filename(
+        str(asset.get("series_id") or ""), path.stem
+    )
+    return send_file(
+        io.BytesIO(csv_bytes),
+        mimetype="text/csv",
+        as_attachment=True,
+        download_name=filename,
+    )
+
+
+def _is_relative_to(path: Path, root: Path) -> bool:
+    """Python 3.8 兼容的 Path.is_relative_to（防路径穿越）。"""
+    try:
+        path.relative_to(root)
+        return True
+    except ValueError:
+        return False
+
+
+def _chart_data_filename(series_id: str, fallback: str) -> str:
+    """生成 Excel 友好的 CSV 下载名（保留中文，去掉 Windows 非法字符）。"""
+    base = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', "_", str(series_id or fallback or "chart_data"))
+    base = re.sub(r"\s+", "_", base).strip(" ._")
+    if base.lower().endswith(".csv"):
+        base = base[:-4].rstrip(" ._")
+    return (base[:80] or "chart_data") + ".csv"
 
 
 @chart_bp.route("/chart/<chart_id>", methods=["GET"])

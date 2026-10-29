@@ -16,6 +16,9 @@ ORM 时代的对应物不存在——图表本体是 HTML + 自包含代码，�
 from __future__ import annotations
 
 import json
+import os
+import re
+import shutil
 import threading
 from datetime import datetime
 from pathlib import Path
@@ -48,6 +51,50 @@ def load_assets(output_folder: str | Path) -> list[dict[str, Any]]:
     except (json.JSONDecodeError, OSError) as e:
         logger.warning("图表资产清单解析失败", file=str(path), error=str(e))
         return []
+
+
+# 数据副本与 assets.json 写锁分开：复制大 parquet 时不阻塞其它图表登记
+_DATA_COPY_LOCK = threading.Lock()
+
+
+def _persist_data_copy(
+    output_folder: str | Path,
+    data_path: str,
+    series_id: str = "",
+) -> str:
+    """把 series parquet 复制/硬链接到图表输出目录，保证资产长期可用。
+
+    数据接入会话默认 24 小时后清理，但图表资产、二次优化和明细导出需要
+    在更长时间内仍能拿到数据。优先硬链接（同盘不占额外空间），失败回退复制。
+    源文件不存在（测试/自备读取）时返回原路径，不阻断图表登记。
+    """
+    source = Path(str(data_path or ""))
+    if not source.is_file():
+        return str(data_path or "")
+
+    raw_name = str(series_id or source.stem or "series")
+    safe = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', "_", raw_name)
+    safe = re.sub(r"\s+", "_", safe).strip(" ._")[:120] or source.stem or "series"
+    if safe.lower().endswith(".parquet"):
+        safe = safe[:-8].rstrip(" ._") or "series"
+    dest_dir = Path(output_folder) / "data"
+    dest = dest_dir / f"{safe}.parquet"
+
+    with _DATA_COPY_LOCK:
+        try:
+            if source.resolve() == dest.resolve():
+                return str(source)
+        except OSError:
+            pass
+        if dest.is_file():
+            return str(dest)
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            os.link(source, dest)
+        except OSError:
+            # 跨盘、权限或文件系统不支持硬链接时回退普通复制
+            shutil.copy2(source, dest)
+        return str(dest)
 
 
 def record_chart(
@@ -104,6 +151,21 @@ def record_chart(
     }
     if extra:
         record.update(extra)
+    # 数据副本持久化：失败只记日志，原 data_path 照常登记，不影响图表本身
+    if record["data_path"]:
+        try:
+            persisted = _persist_data_copy(
+                output_folder, record["data_path"], record.get("series_id", "")
+            )
+            if persisted != record["data_path"]:
+                record["source_data_path"] = record["data_path"]
+                record["data_path"] = persisted
+        except Exception as e:
+            logger.warning(
+                "图表数据持久化失败，保留原 data_path",
+                chart_id=record["chart_id"],
+                error=str(e),
+            )
     try:
         with _ASSETS_LOCK:
             assets = load_assets(output_folder)

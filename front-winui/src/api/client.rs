@@ -429,9 +429,12 @@ impl ApiClient {
 
     /// 下载数据预览导出（CSV / ZIP）。
     ///
-    /// `path` 必须是后端 `/api/data-profile/export` 相对路径，避免前端任意 URL 拉取。
+    /// `path` 必须是后端数据导出相对路径（预览 CSV 或图表明细 CSV），
+    /// 避免前端用任意 URL 拉取。
     pub async fn download_export(&self, path: &str) -> Result<Vec<u8>> {
-        if !path.starts_with("/api/data-profile/export") {
+        if !path.starts_with("/api/data-profile/export")
+            && !path.starts_with("/api/chart-data/")
+        {
             anyhow::bail!("不支持的导出地址");
         }
         let url = format!("{}{}", self.base_url, path);

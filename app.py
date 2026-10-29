@@ -22,6 +22,7 @@ from dotenv import load_dotenv
 from flask import Flask, jsonify
 from flask_cors import CORS
 from flask_sock import Sock
+from werkzeug.exceptions import HTTPException
 
 from Entity import ErrorResponse
 from service.runtime.exceptions import ConfigError, ServiceError
@@ -89,6 +90,13 @@ def handle_config_error(e):
 def handle_service_error(e):
     _logger.error("service_error", error=str(e), error_type=type(e).__name__)
     return jsonify(ErrorResponse(detail=str(e)).model_dump()), 500
+
+
+@app.errorhandler(HTTPException)
+@monitor_response("error_handler:HTTPException")
+def handle_http_exception(e):
+    """404/405 等 HTTP 错误保持原状态码，不要被兜底 500 吞掉。"""
+    return jsonify(ErrorResponse(detail=e.description or e.name).model_dump()), e.code
 
 
 @app.errorhandler(Exception)

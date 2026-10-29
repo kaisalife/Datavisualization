@@ -46,6 +46,7 @@ CORE_TEST_FILES = {
     "test_data_view_mcp.py",
     "test_plan_view_tool.py",
     "test_chart_optimize.py",
+    "test_chart_data_export.py",
     "test_chart_asset_inline.py",
     "test_chart_polish.py",
     "test_chart_rag.py",
