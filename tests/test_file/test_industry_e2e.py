@@ -1,4 +1,4 @@
-"""行业场景端到端回归（真实模型）——P0 五个行业技能。
+"""行业场景端到端回归（真实模型）——P0 五个行业技能 + P1 零售促销。
 
 默认测试集排除 needs_llm；显式运行：
 
@@ -14,7 +14,8 @@
 - KPI：Gauge 96.0% 完成率；
 - SPC：X-MR 控制限、3 个超限点；
 - 时段热力：7×12 矩阵、周六 10 时空 bucket 不补 0、visualMap 存在；
-- 转化漏斗：5 环节业务顺序、原始人数、`sort_="none"`、`max_` 不小于 120000。
+- 转化漏斗：5 环节业务顺序、原始人数、`sort_="none"`、`max_` 不小于 120000；
+- 零售促销：Line/Area + markArea 两段促销窗口，区间字符串与 x 轴类目逐字对齐。
 """
 from __future__ import annotations
 
@@ -481,3 +482,85 @@ async def test_funnel_conversion_end_to_end(real_agent, tmp_path: Path):
     # 2) 显式保持顺序 + 原始计数满量程
     assert str(funnel_dict.get("sort") or "") == "none", funnel_dict.get("sort")
     assert float(funnel_dict.get("max") or 0) >= 120000, funnel_dict.get("max")
+
+
+# ---------------------------------------------------------------------------
+# 零售促销期场景
+# ---------------------------------------------------------------------------
+
+RETAIL_FIXTURE = (
+    Path(__file__).resolve().parents[1]
+    / "fixtures" / "industry" / "retail_promotion" / "daily_sales.csv"
+)
+RETAIL_PROMPT = "帮我看看618大促期间销售额的变化，把活动期在图上标出来"
+
+
+def _markarea_ranges(series: dict) -> list[tuple[str, str]]:
+    """从 markArea 取出 (起, 止) 类目字符串，用于校验与 x 轴逐字对齐。"""
+    markarea = _opts_dict(series.get("markArea")) or {}
+    ranges: list[tuple[str, str]] = []
+    for item in markarea.get("data") or []:
+        raw = item.opts if hasattr(item, "opts") else item
+        if not isinstance(raw, list) or len(raw) < 2:
+            continue
+        start = (raw[0] or {}).get("xAxis")
+        end = (raw[1] or {}).get("xAxis")
+        if start is not None and end is not None:
+            ranges.append((str(start), str(end)))
+    return ranges
+
+
+async def test_retail_promotion_end_to_end(real_agent, tmp_path: Path):
+    profile = await ingest(
+        DataSource(kind="file", path=str(RETAIL_FIXTURE), name="618大促日销售")
+    )
+    model_ = SimpleNamespace(
+        user_prompt=RETAIL_PROMPT,
+        file_paths=[str(RETAIL_FIXTURE)],
+        config=None,
+        mcp_prompt="",
+        skill_prompt="",
+        model_type="deepseek",
+    )
+
+    result = await run_agent_pipeline(
+        real_agent, model_, profile, tmp_path, task_id=None, max_iterations=18
+    )
+    logs = result["agent_logs"]
+    assert result["successful_charts"], "未产出任何图表\n" + "\n".join(logs[-10:])
+
+    line_charts = [
+        chart for chart in result["successful_charts"]
+        if str((chart.get("plan") or {}).get("chart_type", "")).lower() in {"line", "area"}
+    ]
+    assert line_charts, "促销期日销售应出 Line/Area: " + "\n".join(logs[-10:])
+
+    code_files = sorted(tmp_path.glob("**/code/*success*.py"))
+    assert code_files, f"没有 success 代码: {logs[-10:]}"
+    all_options = _replay_chart_options(code_files, tmp_path, "retail_promo_replay")
+
+    pair = next(
+        (
+            (opts, series_node)
+            for opts in all_options
+            for series_node in _series_nodes(opts)
+            if str(_opts_dict(series_node).get("type")) in {"line", "area"}
+            and _markarea_ranges(_opts_dict(series_node))
+        ),
+        None,
+    )
+    assert pair is not None, "成功代码里没有带 markArea 的 Line/Area series"
+    chart_options, series_node = pair
+    ranges = _markarea_ranges(_opts_dict(series_node))
+
+    # 1) 两段促销窗口（6/1-6/3、6/16-6/18），不能把整月涂成活动期
+    assert len(ranges) >= 2, ranges
+
+    # 2) markArea 起止必须出现在 x 轴类目里（同格式、同补零）
+    x_axis = chart_options.get("xAxis")
+    x_node = (x_axis[0] if isinstance(x_axis, list) else x_axis) or {}
+    x_data = [str(value) for value in (x_node.get("data") or [])]
+    assert len(x_data) >= 30, x_data
+    for start, end in ranges:
+        assert start in x_data, (start, x_data[:5], x_data[-5:])
+        assert end in x_data, (end, x_data[:5], x_data[-5:])
