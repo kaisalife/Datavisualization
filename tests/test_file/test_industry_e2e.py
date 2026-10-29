@@ -1,4 +1,4 @@
-"""行业场景端到端回归（真实模型）——P0 五个行业技能 + P1 零售促销。
+"""行业场景端到端回归（真实模型）——P0 五个行业技能 + P1 零售促销 / 薪酬分布。
 
 默认测试集排除 needs_llm；显式运行：
 
@@ -15,7 +15,8 @@
 - SPC：X-MR 控制限、3 个超限点；
 - 时段热力：7×12 矩阵、周六 10 时空 bucket 不补 0、visualMap 存在；
 - 转化漏斗：5 环节业务顺序、原始人数、`sort_="none"`、`max_` 不小于 120000；
-- 零售促销：Line/Area + markArea 两段促销窗口，区间字符串与 x 轴类目逐字对齐。
+- 零售促销：Line/Area + markArea 两段促销窗口，区间字符串与 x 轴类目逐字对齐；
+- 薪酬分布：Boxplot + 120 个观测散点，散点类目与箱线图一致，保留 60,000 等离群值。
 """
 from __future__ import annotations
 
@@ -564,3 +565,120 @@ async def test_retail_promotion_end_to_end(real_agent, tmp_path: Path):
     for start, end in ranges:
         assert start in x_data, (start, x_data[:5], x_data[-5:])
         assert end in x_data, (end, x_data[:5], x_data[-5:])
+
+
+# ---------------------------------------------------------------------------
+# HR 薪酬分布场景
+# ---------------------------------------------------------------------------
+
+HR_FIXTURE = (
+    Path(__file__).resolve().parents[1]
+    / "fixtures" / "industry" / "hr_compensation" / "employee_salary.csv"
+)
+HR_PROMPT = "帮我看看各部门的月薪分布和异常值，重点看中位数和波动"
+
+
+def _scatter_categories(series: dict) -> list[str]:
+    categories: list[str] = []
+    for item in series.get("data") or []:
+        raw = _opts_dict(item) if isinstance(item, dict) else item
+        if isinstance(raw, (list, tuple)) and len(raw) >= 2:
+            categories.append(str(raw[0]))
+        elif isinstance(raw, dict):
+            value = raw.get("value")
+            if isinstance(value, (list, tuple)) and value:
+                categories.append(str(value[0]))
+    return categories
+
+
+def _scatter_values(series: dict) -> list[float]:
+    values: list[float] = []
+    for item in series.get("data") or []:
+        raw = _opts_dict(item) if isinstance(item, dict) else item
+        if isinstance(raw, (list, tuple)) and len(raw) >= 2:
+            values.append(float(raw[-1]))
+        elif isinstance(raw, dict):
+            value = raw.get("value")
+            if isinstance(value, (list, tuple)) and len(value) >= 2:
+                values.append(float(value[-1]))
+    return values
+
+
+async def test_hr_compensation_end_to_end(real_agent, tmp_path: Path):
+    profile = await ingest(
+        DataSource(kind="file", path=str(HR_FIXTURE), name="员工薪酬明细")
+    )
+    model_ = SimpleNamespace(
+        user_prompt=HR_PROMPT,
+        file_paths=[str(HR_FIXTURE)],
+        config=None,
+        mcp_prompt="",
+        skill_prompt="",
+        model_type="deepseek",
+    )
+
+    result = await run_agent_pipeline(
+        real_agent, model_, profile, tmp_path, task_id=None, max_iterations=18
+    )
+    logs = result["agent_logs"]
+    assert result["successful_charts"], "未产出任何图表\n" + "\n".join(logs[-10:])
+
+    box_charts = [
+        chart for chart in result["successful_charts"]
+        if str((chart.get("plan") or {}).get("chart_type", "")).lower() == "boxplot"
+    ]
+    assert box_charts, "薪酬分布语义应出 Boxplot: " + "\n".join(logs[-10:])
+
+    code_files = sorted(tmp_path.glob("**/code/*success*.py"))
+    assert code_files, f"没有 success 代码: {logs[-10:]}"
+    all_options = _replay_chart_options(code_files, tmp_path, "hr_comp_replay")
+
+    pair = next(
+        (
+            (opts, series_node)
+            for opts in all_options
+            for series_node in _series_nodes(opts)
+            if str(_opts_dict(series_node).get("type")) == "boxplot"
+        ),
+        None,
+    )
+    assert pair is not None, "成功代码里没有 boxplot series"
+    chart_options, box_series = pair
+    box_dict = _opts_dict(box_series)
+    box_data = [
+        item for item in (box_dict.get("data") or [])
+        if isinstance(item, (list, tuple)) and len(item) >= 5
+    ]
+    assert len(box_data) == 4, box_data
+    maxes = sorted(float(item[-1]) for item in box_data)
+    assert max(maxes) >= 50000, maxes
+    assert min(maxes) >= 15000, maxes
+
+    scatter = next(
+        (
+            series_node
+            for series_node in _series_nodes(chart_options)
+            if str(_opts_dict(series_node).get("type")) == "scatter"
+        ),
+        None,
+    )
+    assert scatter is not None, "箱线图应叠加员工观测散点"
+    scatter_dict = _opts_dict(scatter)
+    categories = _scatter_categories(scatter_dict)
+    assert len(categories) == 120, len(categories)
+    assert set(categories) == {"研发", "销售", "市场", "职能"}, set(categories)
+    values = _scatter_values(scatter_dict)
+    assert 60000.0 in values and 48000.0 in values and 30000.0 in values, values[:5]
+
+    x_axis = chart_options.get("xAxis")
+    x_axes = x_axis if isinstance(x_axis, list) else [x_axis]
+    x_node = _opts_dict(x_axes[0]) or {}
+    x_data = [str(value) for value in (x_node.get("data") or [])]
+    assert set(x_data) == {"研发", "销售", "市场", "职能"}, x_data
+
+    # 重放代码不经过 polish 的坐标轴合并；散点自己的 x 轴也必须与箱线图同组
+    scatter_axis_index = int(scatter_dict.get("xAxisIndex") or 0)
+    assert 0 <= scatter_axis_index < len(x_axes)
+    scatter_axis = _opts_dict(x_axes[scatter_axis_index]) or {}
+    scatter_x_data = [str(value) for value in (scatter_axis.get("data") or [])]
+    assert set(scatter_x_data) == {"研发", "销售", "市场", "职能"}, scatter_x_data

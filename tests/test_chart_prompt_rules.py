@@ -140,6 +140,8 @@ def test_planning_agent_prompt_is_data_driven():
         "画两个图",
         "趋势 / 对比 / 构成 / 分布 / 关系",
         "不要因为\"对比\"两个字",
+        "Boxplot 必须使用",
+        "origin=identity",
     ):
         assert keyword in planning_system_prompt, f"planning prompt 缺少: {keyword}"
 

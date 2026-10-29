@@ -325,7 +325,8 @@ $env:BACKEND_URL="http://localhost:5000"
   `spc-stability`（过程稳定性：X-MR 控制限 + 超限点 markPoint）、
   `temporal-heatmap`（时段×星期二维矩阵：日期/小时透视、空 bucket 不补 0）、
   `retail-promotion`（零售促销期：日销售趋势 + markArea 活动窗口，区间从促销标记/用户日期推导）、
-  `funnel-conversion`（转化递减：Funnel 保持业务环节顺序、按会话去重）；后六个都带
+  `hr-compensation`（薪酬分布：原始员工明细 → 分组 Boxplot + 观测散点，不先聚合成均值）、
+  `funnel-conversion`（转化递减：Funnel 保持业务环节顺序、按会话去重）；后七个都带
   `require_keywords` 门控。
 - frontmatter 的 `user_keywords` **支持折行**（多行行内数组）；解析器会拼到 `]` 为止。
   `matches()` 会对传入的 chart_type/analysis_task 再做一次归一化；关键词匹配前统一拆成
@@ -342,8 +343,9 @@ $env:BACKEND_URL="http://localhost:5000"
   `spc_stability`（30 卷面密度、X-MR 控制限、3 个超限点）、
   `temporal_heatmap`（7×12 矩阵、周六 10 时空 bucket 不补 0）、
   `funnel_conversion`（5 环节业务顺序、原始人数、`sort_="none"`）、
-  `retail_promotion`（61 天日销售、两段 markArea 促销窗口、区间与 x 轴逐字对齐）。整体规划见
-  `docs/行业场景扩展规划.md`（P0 已全部交付，P1 已交付零售促销）。
+  `retail_promotion`（61 天日销售、两段 markArea 促销窗口、区间与 x 轴逐字对齐）、
+  `hr_compensation`（120 名员工、4 部门 Boxplot+120 个观测散点、3 个 IQR 离群点）。整体规划见
+  `docs/行业场景扩展规划.md`（P0 已全部交付，P1 已交付零售促销与薪酬分布）。
 - series 的 `extra_semantics` 带 `source_kind` / `source_path`，技能可按数据来源选择；
   不要把“图片/PDF 就特殊处理”写进图表代码。
 - 技能是场景工作流，RAG 是 pyecharts API 示例，两者互补：技能告诉你“怎么处理这类数据”，
@@ -538,6 +540,8 @@ tooltip 富文本 JsCode、dataZoom）。与按图表类型组织的主知识库
     target 控制。用户明确点名类型时（explicit）仍以点名为准；
   - 没有行标签、只有一列数值的 generic series 按“一组观测值”处理，推荐并为分布补 Histogram/Boxplot，
     不再强行当类别柱状图；
+  - **Boxplot 必须选原始观测 series**（`origin=identity`），不要先用 `run_view` 预聚合五数概括/均值；
+    规划 prompt 已写明，否则生成阶段拿不到员工/设备明细，无法叠加观测散点；
   - 单值单指标（rows=1、measure=1、非时间）不再推荐 Pie：普通单值展示用 Bar，同时把
     Gauge 放进备选；用户提到达标率/完成率时由 `gauge-kpi-snapshot` 技能接管；
   - 用户明确点名类型（“柱状图”“饼图”…）不自动改；用户说“画两个图”是硬上限；数据只支持一个角度时宁可少画。

@@ -318,6 +318,8 @@ def test_multiline_user_keywords_are_parsed_as_list():
         "gauge-kpi-snapshot",
         "spc-stability",
         "temporal-heatmap",
+        "retail-promotion",
+        "hr-compensation",
         "funnel-conversion",
     ):
         keywords = registry.get(name).metadata.get("user_keywords")

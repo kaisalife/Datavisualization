@@ -33,6 +33,7 @@ CORE_TEST_FILES = {
     "test_industry_temporal_heatmap.py",
     "test_industry_funnel.py",
     "test_industry_retail_promotion.py",
+    "test_industry_hr_compensation.py",
     "test_user_skills.py",
     "test_skill_injection.py",
     "test_series_shape.py",

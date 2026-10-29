@@ -487,6 +487,41 @@ def test_overlay_grid_merges_duplicate_axes_and_legend():
     assert legends[1]["show"] is False
 
 
+def test_boxplot_scatter_multi_category_pairs_keep_all_points():
+    """多部门箱线图叠加散点时，散点必须保留 120 个 [部门, 月薪] 数据对。"""
+    groups = ["研发", "销售", "市场", "职能"]
+    box_values = [
+        [8000, 12000, 18000, 25000, 60000],
+        [7000, 9500, 14500, 21000, 48000],
+        [6500, 8800, 12800, 17100, 20500],
+        [6000, 8100, 10500, 16000, 30000],
+    ]
+    box = Boxplot().add_xaxis(groups).add_yaxis(
+        "月薪", Boxplot.prepare_data(box_values), label_opts=opts.LabelOpts(is_show=False)
+    )
+    scatter_data = []
+    for group in groups:
+        scatter_data.extend([[group, 8000 + i * 500] for i in range(30)])
+    scatter = Scatter().add_xaxis([]).add_yaxis(
+        "员工月薪", scatter_data, label_opts=opts.LabelOpts(is_show=False)
+    )
+    scatter.options["xAxis"][0]["data"] = groups
+    grid_opts = opts.GridOpts(
+        pos_top="12%", pos_bottom="18%", pos_left="8%", pos_right="5%"
+    )
+    chart = Grid().add(box, grid_opts=grid_opts).add(scatter, grid_opts=grid_opts)
+    polish_options(chart.options, width=900)
+
+    series = chart.options["series"]
+    assert series[0]["type"] == "boxplot"
+    assert series[1]["type"] == "scatter"
+    assert len(series[1]["data"]) == 120
+    assert series[1]["data"][0][0] == "研发"
+    assert series[1]["xAxisIndex"] == 0
+    assert _dict(chart.options["xAxis"][0])["data"] == groups
+    assert _dict(chart.options["xAxis"][1])["show"] is False
+
+
 def test_non_overlay_grid_keeps_separate_axes():
     top = Bar().add_xaxis(["A", "B"]).add_yaxis("销售额", [1, 2])
     bottom = Line().add_xaxis(["A", "B"]).add_yaxis("访问量", [2, 3])
