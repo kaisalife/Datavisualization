@@ -410,6 +410,9 @@ $env:BACKEND_URL="http://localhost:5000"
 
 - 统一 Tableau 10 调色板（`set_colors` 显式配置优先）；中文无衬线字体；标题居中 + 2% 顶距；
   超长标题限制 `textStyle.width` + `overflow="break"`，`grid.top` 按实际标题/副标题行数预留
+- 所有图表默认补「保存为图片」toolbox（只保留 `saveAsImage`，`pixelRatio=2`，文件名取标题并清洗）；
+  显式 `toolbox` 配置优先。查看器 iframe 必须带 `allow-downloads`，否则 WebView2 的 sandbox
+  会拦住 ECharts 的图片下载。
 - **折线/散点成对数据**（pyecharts 默认 `[类目, 数值]`）的默认标签和自定义 `{c}` / `{c}%` /
   `{b}: {c}` 模板只渲染数值：`{c}` 会被转成读最后一个数值的 `JsCode`，否则会显示
   `2026-03,1320` 这种宽标签并压住 y 轴。`JsCode` 里的字符串用 `String.fromCharCode` 组装，

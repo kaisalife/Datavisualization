@@ -83,6 +83,8 @@ _TOOLTIP_VALUE_JS = (
     "}"
 )
 
+_IMAGE_NAME_UNSAFE = re.compile(r'[\\/:*?"<>|\r\n]+')
+
 _CARTESIAN_SERIES = {
     "bar",
     "line",
@@ -1523,6 +1525,49 @@ def _polish_treemap(options: dict[str, Any], *, dark: bool) -> None:
             upper_label["show"] = False
 
 
+def _image_export_name(options: dict[str, Any]) -> str:
+    """从图表标题生成保存图片的文件名（去掉路径/保留字符并限长）。"""
+    for title in _iter_dicts(options.get("title")):
+        text = str(title.get("text") or "").strip()
+        if not text:
+            continue
+        safe = _IMAGE_NAME_UNSAFE.sub("_", text).strip(" ._")
+        return (safe[:60] or "图表")
+    return "图表"
+
+
+def _ensure_image_export_toolbox(options: dict[str, Any]) -> None:
+    """给所有图表补一个「保存为图片」工具箱按钮。
+
+    显式配置了 ``toolbox`` 的图表保持原样（用户/LLM 的意图优先）；只保留
+    saveAsImage，隐藏 restore/dataView/dataZoom/magicType，避免工具箱变拥挤。
+    """
+    if options.get("toolbox"):
+        return
+    options["toolbox"] = {
+        "show": True,
+        "orient": "horizontal",
+        "itemSize": 16,
+        "itemGap": 8,
+        "right": "2%",
+        "top": "2%",
+        "feature": {
+            "saveAsImage": {
+                "show": True,
+                "type": "png",
+                "title": "保存为图片",
+                "name": _image_export_name(options),
+                "backgroundColor": "auto",
+                "pixelRatio": 2,
+            },
+            "restore": {"show": False},
+            "dataView": {"show": False},
+            "dataZoom": {"show": False},
+            "magicType": {"show": False},
+        },
+    }
+
+
 def polish_options(
     options: dict[str, Any],
     *,
@@ -1580,6 +1625,9 @@ def polish_options(
             legend["left"] = "center"
             legend["right"] = None
             legend["orient"] = "horizontal"
+
+    # 保存图片：所有图表带一个「保存为图片」按钮（显式 toolbox 配置优先）
+    _ensure_image_export_toolbox(options)
 
     # 3. 坐标轴 / 布局 / tooltip / series
     # 先把同位置叠加的 Grid 子图合并成一套坐标轴，再计算标签旋转/边距

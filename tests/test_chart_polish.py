@@ -5,6 +5,7 @@
 """
 from __future__ import annotations
 
+import copy
 from pathlib import Path
 
 import pytest
@@ -554,6 +555,8 @@ chart.render()
         '"position": "top"',
         '"containLabel": true',
         "toLocaleString",
+        '"saveAsImage"',
+        '"pixelRatio": 2',
     ):
         assert token in html
 
@@ -836,3 +839,60 @@ def test_long_title_wraps_and_grid_reserves_height():
     assert style.get("width") == int(900 * 0.9)
     assert style.get("overflow") == "break"
     assert _pct(chart.options["grid"][0]["top"]) >= 15
+
+
+def test_chart_gets_save_as_image_toolbox():
+    chart = (
+        Bar()
+        .add_xaxis(["北京", "上海", "广州"])
+        .add_yaxis("销售额", [1200, 1500, 900])
+        .set_global_opts(title_opts=opts.TitleOpts(title="各城市销售额"))
+    )
+    polish_options(chart.options, width=900)
+
+    toolbox = _dict(chart.options.get("toolbox"))
+    assert toolbox is not None
+    assert toolbox["show"] is True
+    assert toolbox["right"] == "2%"
+    feature = toolbox["feature"]
+    save = feature["saveAsImage"]
+    assert save["show"] is True
+    assert save["type"] == "png"
+    assert save["pixelRatio"] == 2
+    assert save["name"] == "各城市销售额"
+    # 只保留保存图片，避免默认工具箱塞满按钮
+    assert feature["restore"]["show"] is False
+    assert feature["dataView"]["show"] is False
+    assert feature["dataZoom"]["show"] is False
+    assert feature["magicType"]["show"] is False
+
+
+def test_explicit_toolbox_is_kept():
+    chart = (
+        Bar()
+        .add_xaxis(["北京", "上海"])
+        .add_yaxis("销售额", [1200, 1500])
+        .set_global_opts(title_opts=opts.TitleOpts(title="显式工具箱"))
+    )
+    chart.options["toolbox"] = {
+        "show": False,
+        "feature": {"saveAsImage": {"show": False, "name": "custom"}},
+    }
+    original = copy.deepcopy(chart.options["toolbox"])
+    polish_options(chart.options, width=900)
+    assert chart.options["toolbox"] == original
+
+
+def test_save_as_image_toolbox_is_idempotent_and_filename_is_safe():
+    chart = (
+        Line()
+        .add_xaxis(["1月", "2月"])
+        .add_yaxis("销售额", [1200, 1300])
+        .set_global_opts(title_opts=opts.TitleOpts(title="2026/销售:趋势?"))
+    )
+    polish_options(chart.options, width=900)
+    first = copy.deepcopy(chart.options["toolbox"])
+    polish_options(chart.options, width=900)
+    assert chart.options["toolbox"] == first
+    save = _dict(chart.options["toolbox"])["feature"]["saveAsImage"]
+    assert save["name"] == "2026_销售_趋势"
