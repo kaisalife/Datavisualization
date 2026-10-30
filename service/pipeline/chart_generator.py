@@ -35,16 +35,18 @@ logger = get_logger(__name__)
 def _reference_docs_for_attempt(retriever, plan: dict, attempt: int) -> str:
     """按 ``CHART_RAG_MODE`` 决定本次尝试是否注入 RAG 参考文档。
 
-    - ``always``（默认）：首轮生成即检索（历史行为，检索结果带 TTL 缓存）；
-    - ``on_demand``：首轮不检索（省 prompt token），进入 debug 轮次才检索注入，
-      作为修复回合的 API 兜底——消融证据（docs/消融实验报告_2026-10-30.md
-      §4.2）显示强先验模型首轮质量不依赖 RAG，调试/修错才是它有边际价值的场景。
+    - ``on_demand``（默认）：首轮生成不检索（省 prompt token），进入 debug
+      轮次才检索注入，作为修复回合的 API 兜底——消融证据
+      （docs/消融实验报告_2026-10-30.md §4.2/§4.4/§7）显示强先验模型首轮
+      质量不依赖 RAG；12 场景行业 e2e 复验后已于 2026-10-31 切为默认；
+    - ``always``：首轮生成即检索（5.0 之前的历史行为，检索带 TTL 缓存），
+      作为逃生口保留。
 
     retriever 为 None（RAG 未加载/关闭）时恒返回空串。
     """
     if retriever is None:
         return ""
-    mode = (os.getenv("CHART_RAG_MODE", "always") or "always").strip().lower()
+    mode = (os.getenv("CHART_RAG_MODE", "on_demand") or "on_demand").strip().lower()
     if attempt == 0 and mode == "on_demand":
         return ""
     return retrieve_reference_docs(retriever, plan)

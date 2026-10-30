@@ -38,8 +38,14 @@ def test_retriever_none_returns_empty_in_any_mode(plan, monkeypatch):
     assert _reference_docs_for_attempt(None, plan, attempt=1) == ""
 
 
+def test_default_mode_is_on_demand(plan, monkeypatch):
+    """2026-10-31 起默认 on_demand（12 场景行业 e2e 复验后切换）。"""
+    monkeypatch.delenv("CHART_RAG_MODE", raising=False)
+    assert _reference_docs_for_attempt(_FakeRetriever(), plan, attempt=0) == ""
+
+
 def test_always_mode_retrieves_on_first_attempt(plan, monkeypatch):
-    monkeypatch.delenv("CHART_RAG_MODE", raising=False)  # 默认 always
+    monkeypatch.setenv("CHART_RAG_MODE", "always")  # 5.0 之前的历史行为，逃生口保留
     retriever = _FakeRetriever()
     docs = _reference_docs_for_attempt(retriever, plan, attempt=0)
     assert "Bar 双轴示例代码" in docs

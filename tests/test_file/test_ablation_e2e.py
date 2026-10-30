@@ -21,7 +21,8 @@
              load_skill 工具全部失效
 - none      ：两者皆无
 - on_demand ：CHART_RAG_MODE=on_demand——首轮生成不检索（省 token），
-             进入 debug 轮次才检索注入（消融 §4.2 结论的工程化）
+             进入 debug 轮次才检索注入（消融 §4.2 结论的工程化，
+             2026-10-31 起已是生产默认；其余对照档显式钉死 always）
 
 注意：本套件是实验测量而非回归门禁——cell 内只做结构性断言（流水线完成、
 指标落盘）；类型是否选对、特征是否满足是实验结论，由报告汇总分析。
@@ -124,7 +125,9 @@ def _apply_config(monkeypatch: pytest.MonkeyPatch, config: str) -> None:
     if config == "on_demand":
         monkeypatch.setenv("CHART_RAG_MODE", "on_demand")
     else:
-        monkeypatch.delenv("CHART_RAG_MODE", raising=False)
+        # 对照组语义钉死为 always（2026-10-31 起生产默认已是 on_demand，
+        # 不钉住的话 full/no_rag/no_skill/none 的历史数据口径会漂移）
+        monkeypatch.setenv("CHART_RAG_MODE", "always")
     if config in ("no_skill", "none"):
         null = _NullSkillRegistry()
         monkeypatch.setattr("service.skills.get_skill_registry", lambda: null)
