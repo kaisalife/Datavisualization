@@ -42,8 +42,8 @@
 # venv 已装好 pytest / pytest-asyncio；换机器时再装
 .venv\Scripts\python.exe -m pip install pytest pytest-asyncio pytest-cov
 
-.venv\Scripts\python.exe -m pytest                                      # 默认核心链路（当前 407 passed）
-.venv\Scripts\python.exe -m pytest -o addopts="" -m "not needs_llm and not needs_network" -q  # 完整免 LLM 回归（714 passed / 33 deselected）
+.venv\Scripts\python.exe -m pytest                                      # 默认核心链路（核心白名单，随用例增长；完整口径见下）
+.venv\Scripts\python.exe -m pytest -o addopts="" -m "not needs_llm and not needs_network" -q  # 完整免 LLM 回归（806 passed / 42 deselected）
 .venv\Scripts\python.exe -m pytest tests/test_refactor_smoke.py -q       # 核心：接入/plan 冒烟
 .venv\Scripts\python.exe -m pytest tests/test_multimodal_tabularize.py -o addopts="" -q  # 扩展：多模态抽表
 .venv\Scripts\python.exe -m pytest tests/test_service_hardening.py -o addopts="" -q      # 扩展：探针 + 任务回收
