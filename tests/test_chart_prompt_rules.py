@@ -116,6 +116,24 @@ def test_generate_prompt_explains_funnel_order_and_scale():
     assert "reversal_axis()" in agent_generate_chart_prompt
 
 
+def test_generate_prompt_explains_map_region_cleaning():
+    """Map 数据的 region 键是短名；prompt 必须给地名清洗范式并禁止臆造映射。"""
+    assert "from pyecharts.charts import Map" in agent_generate_chart_prompt
+    assert '"china"' in agent_generate_chart_prompt
+    assert "visualmap_opts" in agent_generate_chart_prompt
+    assert "(维吾尔|壮族|回族)?自治区$" in agent_generate_chart_prompt
+    assert "不要臆造映射" in agent_generate_chart_prompt
+
+
+def test_planning_prompt_and_validator_accept_map():
+    """真机踩坑：规划 prompt 的类型枚举与 validator 白名单必须与 ChartType 同步，
+    否则 LLM 正确规划 Map 也会被守护层丢弃。"""
+    assert "Map" in planning_system_prompt
+    from service.pipeline.plan_validator import CHART_TYPE_WHITELIST
+
+    assert "map" in CHART_TYPE_WHITELIST
+
+
 def test_designer_prompt_requires_varied_chart_types():
     """规划阶段要避免所有图都用 Bar，并给出图表选择口径。"""
     for keyword in (

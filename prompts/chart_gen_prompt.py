@@ -114,6 +114,15 @@ agent_generate_chart_prompt = """
   要保持业务环节顺序时显式写 `sort_="none"`（默认按值排序会打乱环节）；
   原始人数必须设置 `max_=max(values)`，否则默认 100 会把大数压扁；
   第一步放在顶部，不要用 `reversal_axis()` 倒置。
+- `Map`：用 `from pyecharts.charts import Map`，数据传 `[[地名, 数值], ...]`，
+  `Map().add(系列名, data, "china")`；必须设置
+  `visualmap_opts=opts.VisualMapOpts(min_=..., max_=...)`（按数据范围）。
+  **地名必须清洗**：省级数据通常带行政后缀，先在 pandas 里归一成地图 region 键
+  （"北京市"→"北京"、"广东省"→"广东"、"内蒙古自治区"→"内蒙古"、
+  "广西壮族自治区"→"广西"、"新疆维吾尔自治区"→"新疆"、"香港特别行政区"→"香港"），
+  范式：`s.str.replace(r"(维吾尔|壮族|回族)?自治区$|特别行政区$|省$|市$", "", regex=True)`。
+  清洗后仍无法对应省级地名的行**直接过滤**（地图会忽略未知 region），不要臆造映射；
+  用户数据是地级市/区县时省级地图画不了，改用 Top-N Bar 并在代码注释说明原因。
 - 其他类型严格按 RAG 参考文档的真实 API 写，拿不准时优先用 Bar/Line/Pie/Scatter。
 
 ## 输出

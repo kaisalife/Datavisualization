@@ -1,0 +1,16 @@
+行业场景 P2 #11：省级区域分布图（Map）全链路交付
+
+- schema：ChartType 增加 Map（plan_validator 白名单/规划 prompt 枚举/
+  skill_polisher/chart_data_check series 类型同步）
+- 推荐：地名别名（地图/中国地图/省份地图…）+ 省级地名列检测（normalize_region_name
+  剥行政后缀，region_ratio≥0.6 时 Map 进备选并提示，不抢首选）
+- 离线自包含：assets.pyecharts.org 证书过期，china.js 随仓库捆绑
+  （assets/pyecharts_mirror/），内联器取源改为 缓存→捆绑镜像→下载
+- 技能 china-region-map：地名清洗 transform 范式（含 KNOWN_REGIONS 过滤、
+  不臆造映射）+ Map 生成要点（maptype china、visualMap 按数据量程）
+- 生成 prompt：Map 类型实现约定 + 地名清洗正则
+- 测试：fixture（31 省带后缀地名 + 海外订单行）+ 单测 13 项入核心白名单 +
+  真机 e2e（点名地图→Map，地名清洗成短名，海外订单过滤，HTML 无 CDN 残留）
+- 真机修复：首跑暴露 plan_validator 白名单漏 map 导致 LLM 正确规划被拒——
+  白名单/规划 prompt 枚举补齐并加防回归断言；e2e 复跑通过（62s）
+- 免 LLM 全量回归 788 passed / 39 deselected

@@ -84,10 +84,23 @@ def _download(url: str, dest: Path) -> Path:
 
 
 def ensure_remote_asset(url: str, *, cache_dir: Path | None = None, allow_download: bool = True) -> Path:
-    """取回资产：命中缓存读缓存，缺失且允许时下载，否则抛错（调用方退回 CDN）。"""
+    """取回资产：缓存 → 仓库捆绑镜像 → 联网下载，全失败抛错（调用方退回 CDN）。
+
+    捆绑镜像（``get_bundled_assets_dir()``）子路径与 URL 一致，用于官方 CDN
+    不可达时的兜底（assets.pyecharts.org 证书过期是长期事实，地图 JS
+    等资产随仓库分发）；捆绑文件视为可信官方资产，不做 echarts 内容校验。
+    """
     dest = _url_to_cache_path(url, cache_dir if cache_dir is not None else get_chart_assets_dir())
     if dest.is_file() and dest.stat().st_size > 0:
         return dest
+    try:
+        from service.runtime.constants import get_bundled_assets_dir
+
+        bundled = _url_to_cache_path(url, get_bundled_assets_dir())
+    except ValueError:
+        bundled = None
+    if bundled is not None and bundled.is_file() and bundled.stat().st_size > 0:
+        return bundled
     if not allow_download:
         raise FileNotFoundError(f"资产未缓存: {url}")
     return _download(url, dest)

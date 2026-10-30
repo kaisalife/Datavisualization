@@ -33,7 +33,7 @@ logger = get_logger("skills.polish")
 _CHART_TYPES = (
     "Line", "Bar", "Scatter", "Pie", "Area", "Histogram", "Boxplot", "Heatmap",
     "Candlestick", "Radar", "Funnel", "Gauge", "Treemap", "WordCloud", "Graph",
-    "Parallel", "Sankey", "ThemeRiver",
+    "Parallel", "Sankey", "ThemeRiver", "Map",
 )
 
 SKILL_POLISH_SYSTEM_PROMPT = f"""你是数据可视化项目的「技能编写专家」。用户会给你一句很粗糙的需求

@@ -58,6 +58,16 @@ def get_chart_assets_dir() -> Path:
     return _PROJECT_ROOT / "runtime" / "assets" / "echarts"
 
 
+def get_bundled_assets_dir() -> Path:
+    """仓库捆绑的 echarts 官方资产镜像（assets/pyecharts_mirror/）。
+
+    子路径与 assets.pyecharts.org 的 URL 一致（如 assets/v6/maps/china.js）。
+    用于官方 CDN 不可达（证书过期/断网）时的兜底来源——地图 JS 这类
+    不随 pyecharts 包分发的资产随仓库分发，保证地图产物离线自包含。
+    """
+    return _PROJECT_ROOT / "assets" / "pyecharts_mirror"
+
+
 def get_llm_text_cache_dir() -> Path:
     """文本表格化（HTML/Markdown/日志）结果缓存目录。
 

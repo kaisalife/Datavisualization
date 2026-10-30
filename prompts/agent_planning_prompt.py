@@ -31,7 +31,7 @@ planning_system_prompt = """
 {{
   "plan_id": "1",
   "plan_name": "图表名称",
-  "chart_type": "Line | Bar | Scatter | Pie | Area | Histogram | Boxplot | Heatmap | Candlestick | Radar | Funnel | Gauge | Treemap | WordCloud | Graph | Parallel | Sankey | ThemeRiver",
+  "chart_type": "Line | Bar | Scatter | Pie | Area | Histogram | Boxplot | Heatmap | Candlestick | Radar | Funnel | Gauge | Treemap | WordCloud | Graph | Parallel | Sankey | ThemeRiver | Map",
   "chart_title": "标题",
   "chart_reason": "选择此类型/数据系列的原因",
   "series_id": "从 list_series 结果中选一个，如 年度数据.城镇居民人均可支配收入",

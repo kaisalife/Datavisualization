@@ -34,6 +34,7 @@ _EXPECTED_SERIES_TYPES = {
     "sankey": {"sankey"},
     "themeriver": {"themeriver"},
     "sunburst": {"sunburst"},
+    "map": {"map"},
 }
 
 

@@ -24,7 +24,7 @@ logger = get_logger(__name__)
 CHART_TYPE_WHITELIST = {
     "line", "bar", "scatter", "pie", "area", "histogram", "boxplot", "heatmap",
     "candlestick", "radar", "funnel", "gauge", "treemap", "wordcloud", "graph",
-    "parallel", "sankey", "themeriver",
+    "parallel", "sankey", "themeriver", "map",
 }
 
 

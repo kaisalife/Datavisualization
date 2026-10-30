@@ -15,7 +15,7 @@ ChartType = Literal[
     "Line", "Bar", "Scatter", "Pie", "Area", "Histogram",
     "Boxplot", "Heatmap", "Candlestick", "Radar", "Funnel",
     "Gauge", "Treemap", "WordCloud", "Graph", "Parallel",
-    "Sankey", "ThemeRiver",
+    "Sankey", "ThemeRiver", "Map",
 ]
 
 

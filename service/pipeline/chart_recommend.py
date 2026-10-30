@@ -47,6 +47,7 @@ _DISPLAY = {
     "sankey": "Sankey",
     "themeriver": "ThemeRiver",
     "sunburst": "Sunburst",
+    "map": "Map",
 }
 
 # 图表类型 -> 分析角度（用于去重与覆盖检查）
@@ -100,6 +101,7 @@ _CHART_ALIASES: dict[str, tuple[str, ...]] = {
     "sankey": ("桑基图", "sankey"),
     "themeriver": ("主题河流图", "themeriver", "theme river"),
     "candlestick": ("k线图", "k线", "蜡烛图", "candlestick"),
+    "map": ("地图", "中国地图", "省份地图", "填色地图", "区域地图", "行政区划", "map"),
 }
 
 # 标题里的中文类型词，自动转换类型时同步改标题，避免"标题写柱状图、实际画饼图"
@@ -337,6 +339,40 @@ def _supports_distribution(info: dict[str, Any]) -> bool:
     )
 
 
+# ---------------------------------------------------------------------------
+# 省级地名识别（Map 区域分布图）
+# ---------------------------------------------------------------------------
+# echarts china 地图的 region 键是短名（"广东"、"内蒙古"），不带行政后缀
+_PROVINCE_NAMES = frozenset({
+    "北京", "天津", "上海", "重庆", "河北", "山西", "辽宁", "吉林", "黑龙江",
+    "江苏", "浙江", "安徽", "福建", "江西", "山东", "河南", "湖北", "湖南",
+    "广东", "海南", "四川", "贵州", "云南", "陕西", "甘肃", "青海", "台湾",
+    "内蒙古", "广西", "西藏", "宁夏", "新疆", "香港", "澳门",
+})
+# 后缀从长到短剥离：先民族自治区，再特别行政区/自治区，最后省/市
+_REGION_SUFFIXES = (
+    "维吾尔自治区", "壮族自治区", "回族自治区", "特别行政区", "自治区", "省", "市",
+)
+
+
+def normalize_region_name(value: Any) -> str:
+    """省级地名清洗成 china 地图的 region 键（北京市→北京，广东省→广东）。"""
+    text = re.sub(r"\s+", "", str(value or ""))
+    for suffix in _REGION_SUFFIXES:
+        if text.endswith(suffix):
+            return text[: -len(suffix)]
+    return text
+
+
+def detect_region_column(labels) -> float:
+    """返回标签列中省级地名的占比（0~1）；占比 ≥0.6 视为地名列。"""
+    values = [normalize_region_name(v) for v in labels if str(v or "").strip()]
+    if len(values) < 3:
+        return 0.0
+    hits = sum(1 for v in values if v in _PROVINCE_NAMES)
+    return hits / len(values)
+
+
 def recommend_chart_types(
     series: SemanticSeries,
     user_prompt: str = "",
@@ -393,6 +429,28 @@ def recommend_chart_types(
             normalize_chart_type(r) for r in recommended
         }
     ]
+
+    # 地名列检测：行标签大多是省级地名时提示可画区域分布图（Map）。
+    # 只进备选与提示，不进首选——地图只在用户想要地理视角时才选（FR-19 用户意图优先）。
+    region_ratio = 0.0
+    axis_kind = str(series.axis_kind or "generic").lower()
+    if axis_kind != "time_series" and not bool(shape.get("time_like")):
+        try:
+            region_df = df
+            if region_df is None and load_if_missing:
+                from service.data_ingestion.series import load_series_df
+
+                region_df = load_series_df(series)
+            if region_df is not None and not region_df.empty:
+                label_col = series.row_label_column or region_df.columns[0]
+                region_ratio = detect_region_column(region_df[label_col].tolist())
+        except Exception:
+            region_ratio = 0.0
+    if region_ratio >= 0.6 and "map" not in {normalize_chart_type(t) for t in recommended}:
+        alternatives_clean = [t for t in alternatives_clean if normalize_chart_type(t) != "map"]
+        alternatives_clean.append("Map")
+        why = f"{why}；检测到省级地名列，可画区域分布图（Map）"
+
     return {
         "recommended": recommended,
         "alternatives": alternatives_clean,
@@ -401,6 +459,7 @@ def recommend_chart_types(
         "shape_summary": format_shape_summary(shape),
         "explicit_types": [display_chart_type(t) for t in explicit],
         "requested_styles": styles,
+        "region_ratio": round(region_ratio, 2),
     }
 
 

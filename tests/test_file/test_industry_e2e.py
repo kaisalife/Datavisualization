@@ -18,7 +18,9 @@
 - 零售促销：Line/Area + markArea 两段促销窗口，区间字符串与 x 轴类目逐字对齐；
 - 薪酬分布：Boxplot + 120 个观测散点，散点类目与箱线图一致，保留 60,000 等离群值；
 - 日负荷：7 条日曲线 ×24 小时，峰谷 markArea 与 x 轴类目对齐，缺失小时不补 0；
-- 金融组合：10 箱收益分布、-5.55% 最大回撤 Area、4×4 相关性 HeatMap（对角线 1）。
+- 金融组合：10 箱收益分布、-5.55% 最大回撤 Area、4×4 相关性 HeatMap（对角线 1）；
+- 区域地图：Map/china、地名清洗成短名（广东 在，广东省 不在）、
+  海外订单过滤不臆造、visualMap 量程按数据、HTML 无 CDN 残留（地图 JS 内联）。
 """
 from __future__ import annotations
 
@@ -876,7 +878,96 @@ async def test_finance_portfolio_end_to_end(real_agent, tmp_path: Path):
         i, j = assets.index("沪深300"), assets.index("中证500")
         assert matrix.get((i, j), 0) == pytest.approx(0.81, abs=0.03)
 
+    # 4) 相关性 Heatmap 的 visualMap 是 -1~1（下限为负）
     visual = heat_opts.get("visualMap")
     visual_node = _opts_dict(visual[0] if isinstance(visual, list) else visual) or {}
     assert float(visual_node.get("min") or 0) <= -0.9, visual_node
     assert float(visual_node.get("max") or 0) >= 0.9, visual_node
+
+
+# ---------------------------------------------------------------------------
+# 省级区域分布图（中国地图）场景
+# ---------------------------------------------------------------------------
+
+MAP_FIXTURE = (
+    Path(__file__).resolve().parents[1]
+    / "fixtures" / "industry" / "china_map" / "各省销售.csv"
+)
+MAP_PROMPT = "画一张中国地图，展示各省份销售额分布"
+
+
+def _map_series_data(series: dict) -> list[dict]:
+    """map series 的数据项（pyecharts Map 输出 {"name": ..., "value": ...}）。"""
+    return [item for item in (series.get("data") or []) if isinstance(item, dict)]
+
+
+async def test_china_region_map_end_to_end(real_agent, tmp_path: Path):
+    profile = await ingest(
+        DataSource(kind="file", path=str(MAP_FIXTURE), name="各省销售")
+    )
+    model_ = SimpleNamespace(
+        user_prompt=MAP_PROMPT,
+        file_paths=[str(MAP_FIXTURE)],
+        config=None,
+        mcp_prompt="",
+        skill_prompt="",
+        model_type="deepseek",
+    )
+
+    result = await run_agent_pipeline(
+        real_agent, model_, profile, tmp_path, task_id=None, max_iterations=18
+    )
+    logs = result["agent_logs"]
+    assert result["successful_charts"], "未产出任何图表\n" + "\n".join(logs[-10:])
+
+    map_charts = [
+        chart for chart in result["successful_charts"]
+        if str((chart.get("plan") or {}).get("chart_type", "")).lower() == "map"
+    ]
+    assert map_charts, "点名'中国地图'应选 Map 类型: " + "\n".join(logs[-10:])
+
+    code_files = sorted(tmp_path.glob("**/code/*success*.py"))
+    assert code_files, f"没有 success 代码: {logs[-10:]}"
+    all_options = _replay_chart_options(code_files, tmp_path, "china_map_replay")
+
+    map_series = next(
+        (
+            _opts_dict(node)
+            for opts in all_options
+            for node in _series_nodes(opts)
+            if str(_opts_dict(node).get("type")) == "map"
+        ),
+        None,
+    )
+    assert map_series is not None, "成功代码里没有 map series"
+
+    # 1) maptype 是 china（pyecharts Map.add 第 3 参数 → series.map）
+    assert str(map_series.get("map")) == "china", map_series.get("map")
+
+    # 2) 地名清洗成短名：广东省 不在，广东 在；海外订单（非省级行）被过滤不臆造
+    data = _map_series_data(map_series)
+    names = [str(item.get("name") or "") for item in data]
+    assert names, "map series 无数据"
+    assert not any(
+        name.endswith(("省", "市", "自治区", "特别行政区")) for name in names
+    ), f"存在未清洗的行政后缀地名: {names[:5]}"
+    assert "广东" in names and "西藏" in names
+    assert "海外订单" not in names
+
+    # 3) 数值保真：广东 1850.6 / 西藏 60.2（README 基准）
+    values = {str(item.get("name")): item.get("value") for item in data}
+    assert float(values["广东"]) == pytest.approx(1850.6, abs=0.01)
+    assert float(values["西藏"]) == pytest.approx(60.2, abs=0.01)
+
+    # 4) visualMap 量程按数据范围（非写死 0-100）
+    visual_map = all_options[0].get("visualMap") if all_options else None
+    visual_map = (visual_map[0] if isinstance(visual_map, list) else visual_map) or {}
+    vm_min, vm_max = visual_map.get("min"), visual_map.get("max")
+    assert vm_min is not None and vm_max is not None, "Map 必须显式设置 visualMap 量程"
+    assert float(vm_max) >= 1850.0 and float(vm_min) <= 100.0
+
+    # 5) 产物自包含：无 CDN 残留（地图 JS 已内联），含 registerMap 数据
+    for chart in map_charts:
+        html = Path(chart["chart_path"]).read_text(encoding="utf-8")
+        assert "assets.pyecharts.org" not in html, "地图产物不应依赖 CDN"
+        assert "registerMap" in html
