@@ -22,7 +22,9 @@
 - 区域地图：Map/china、地名清洗成短名（广东 在，广东省 不在）、
   海外订单过滤不臆造、visualMap 量程按数据、HTML 无 CDN 残留（地图 JS 内联）；
 - 层级旭日：Sunburst 嵌套树（部门→科目）、父级不带 value、行政部培训费 0 剔除、
-  radius 中心空心、研发部人力 480.0 数值保真。
+  radius 中心空心、研发部人力 480.0 数值保真；
+- 关键词词云：WordCloud、0 频词（系统故障）过滤、退款慢 456 保真、
+  sizeRange 按量级缩放、echarts-wordcloud 插件内联无 CDN 残留。
 """
 from __future__ import annotations
 
@@ -1058,3 +1060,79 @@ async def test_hierarchy_sunburst_end_to_end(real_agent, tmp_path: Path):
     for node in data:
         for child in node.get("children") or []:
             assert float(child.get("value") or 0) > 0, child
+
+
+# ---------------------------------------------------------------------------
+# 关键词词云（客服工单关键词）场景
+# ---------------------------------------------------------------------------
+
+WORDCLOUD_FIXTURE = (
+    Path(__file__).resolve().parents[1]
+    / "fixtures" / "industry" / "keyword_wordcloud" / "工单关键词.csv"
+)
+WORDCLOUD_PROMPT = "用词云展示这批工单的高频关键词"
+
+
+async def test_keyword_wordcloud_end_to_end(real_agent, tmp_path: Path):
+    profile = await ingest(
+        DataSource(kind="file", path=str(WORDCLOUD_FIXTURE), name="工单关键词")
+    )
+    model_ = SimpleNamespace(
+        user_prompt=WORDCLOUD_PROMPT,
+        file_paths=[str(WORDCLOUD_FIXTURE)],
+        config=None,
+        mcp_prompt="",
+        skill_prompt="",
+        model_type="deepseek",
+    )
+
+    result = await run_agent_pipeline(
+        real_agent, model_, profile, tmp_path, task_id=None, max_iterations=18
+    )
+    logs = result["agent_logs"]
+    assert result["successful_charts"], "未产出任何图表\n" + "\n".join(logs[-10:])
+
+    wc_charts = [
+        chart for chart in result["successful_charts"]
+        if str((chart.get("plan") or {}).get("chart_type", "")).lower() == "wordcloud"
+    ]
+    assert wc_charts, "点名'词云'应选 WordCloud 类型: " + "\n".join(logs[-10:])
+
+    code_files = sorted(tmp_path.glob("**/code/*success*.py"))
+    assert code_files, f"没有 success 代码: {logs[-10:]}"
+    all_options = _replay_chart_options(code_files, tmp_path, "wordcloud_replay")
+
+    wc_series = next(
+        (
+            _opts_dict(node)
+            for opts in all_options
+            for node in _series_nodes(opts)
+            if str(_opts_dict(node).get("type")) == "wordCloud"
+        ),
+        None,
+    )
+    assert wc_series is not None, "成功代码里没有 wordCloud series"
+
+    # 1) 字号量程：上界 72，下界按量级缩放且不低于 12
+    size_range = [float(v) for v in (wc_series.get("sizeRange") or [])]
+    assert len(size_range) == 2 and size_range[1] == 72.0, size_range
+    assert 12.0 <= size_range[0] < 72.0, size_range
+
+    # 2) 数据：0 频词被过滤，数值保真，全部 > 0
+    items = wc_series.get("data") or []
+    freq = {}
+    for item in items:
+        if isinstance(item, dict):
+            freq[str(item.get("name"))] = float(item.get("value") or 0)
+        elif isinstance(item, (list, tuple)) and len(item) >= 2:
+            freq[str(item[0])] = float(item[1] or 0)
+    assert freq, "词云无数据"
+    assert "系统故障" not in freq, "0 频词必须被过滤"
+    assert freq.get("退款慢") == pytest.approx(456.0, abs=0.01)
+    assert freq.get("说明书不清") == pytest.approx(8.0, abs=0.01)
+    assert all(v > 0 for v in freq.values())
+
+    # 3) 产物自包含：echarts 与 wordcloud 插件都内联，无 CDN 残留
+    for chart in wc_charts:
+        html = Path(chart["chart_path"]).read_text(encoding="utf-8")
+        assert "assets.pyecharts.org" not in html, "词云产物不应依赖 CDN"

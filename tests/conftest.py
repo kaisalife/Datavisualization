@@ -38,6 +38,7 @@ CORE_TEST_FILES = {
     "test_industry_finance_portfolio.py",
     "test_industry_china_map.py",
     "test_industry_sunburst.py",
+    "test_industry_wordcloud.py",
     "test_user_skills.py",
     "test_skill_injection.py",
     "test_series_shape.py",

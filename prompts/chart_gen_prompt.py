@@ -130,6 +130,11 @@ agent_generate_chart_prompt = """
   必须设 `radius=["12%", "88%"]`（留中心空心），`label_opts=opts.LabelOpts(formatter="{{b}}")`。
   **负值/0 值必须剔除**（Sunburst 不支持负值，0 会画出零宽度扇区），整行子级被剔空时
   该父级一并剔除；数值列超过 12 个时改用 Top-N Bar，不要画成一圈密不透风的细扇区。
+- `WordCloud`：用 `from pyecharts.charts import WordCloud`，数据传
+  `[[词, 频次], ...]`；`word_size_range` 按数据量级设置
+  （上界 72、下界按 min/max 比例缩放且不低于 12），`rotate_step=45`，
+  `shape` 用默认 `"circle"`。词频 ≤0 的词剔除；词数截断到 100 以内
+  （长尾词密不透风）；JS 插件由框架内联，不要手写 `<script>` 引 CDN。
 - 其他类型严格按 RAG 参考文档的真实 API 写，拿不准时优先用 Bar/Line/Pie/Scatter。
 
 ## 输出
