@@ -52,6 +52,11 @@ user_keywords: [按月合计, 按年合计, 汇总视图, 派生, 聚合, Top前
 
 ## 硬规则与易踩的坑
 
+- **造了视图就必须用**：run_view 物化成功后，对应意图的 plan 的 `series_id`
+  必须引用 view 系列——"视图造出来了、plan 却引用原始明细系列"是本技能最严重的
+  失败模式（多花了一次工具调用却没兑现视角）；plan 的 `x_axis` / `y_axis`
+  也要写 **view 输出的列名**（describe/run_view 返回里确认），写原始表的列会
+  过不了列校验而被降级；
 - **SQL 必须以只读 SELECT/WITH 收尾，且带 ORDER BY**：输出顺序不稳定会被
   `UNORDERED_OUTPUT` 拒绝；写操作（update/delete/多语句）立即被拒；
 - ~输出 0 行会被 `EMPTY_RESULT` 拒绝~（这是质量守护而非噪音）：先 `describe_dataset`
