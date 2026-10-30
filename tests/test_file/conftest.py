@@ -38,6 +38,35 @@ def _llm_env() -> tuple[str, str, str, str]:
     return base_url, api_key, model, session
 
 
+def _apply_llm_env() -> None:
+    """把整组模型配置回填进环境变量（幂等，导入即执行）。
+
+    ingest 路由内的独立 ChatOpenAI 构造点（如 LlmTabularReader._load_env_llm）
+    按 BASE_URL/API_KEY/MODEL_NAME 读环境：根 .env 只有半套时它们会拿到
+    不完整配置而静默降级（表现为"LLM 表格化失败，回退 DocumentReader"）——
+    tests/.env 的整组值优先；opencode 网关还需要 x-opencode-session。
+    """
+    base_url, api_key, model, session = _llm_env()
+    if not all((base_url, api_key, model)):
+        return
+    os.environ["BASE_URL"] = base_url
+    os.environ["API_KEY"] = api_key
+    os.environ["MODEL_NAME"] = model
+    if "opencode.ai" in base_url:
+        headers: dict = {}
+        try:
+            loaded = json.loads(os.getenv("LLM_EXTRA_HEADERS") or "{}")
+            if isinstance(loaded, dict):
+                headers = loaded
+        except ValueError:
+            headers = {}
+        headers["x-opencode-session"] = session or str(uuid.uuid4())
+        os.environ["LLM_EXTRA_HEADERS"] = json.dumps(headers)
+
+
+_apply_llm_env()
+
+
 @pytest.fixture(scope="session")
 async def real_agent():
     """真实 BaseAgent（.env 模型，mcp_config 空跳过 MCP，本地工具池可用）。

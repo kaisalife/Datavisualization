@@ -176,3 +176,38 @@ def test_generate_prompt_explains_sunburst_tree_and_zero_removal():
     assert '"children"' in agent_generate_chart_prompt
     assert 'radius=["12%", "88%"]' in agent_generate_chart_prompt
     assert "负值/0 值必须剔除" in agent_generate_chart_prompt
+
+
+def test_diversify_keeps_explicit_sunburst_plan(tmp_path: Path):
+    """点名'旭日图'时 Sunburst（other 家族）不被守护层改造成 Pie/Bar。"""
+    from service.data_ingestion.series.models import SemanticSeries, SeriesCatalog
+    from service.pipeline.chart_recommend import diversify_plans
+
+    df = pd.read_csv(CSV_PATH, encoding="gbk")
+    df.to_parquet(tmp_path / "budget.parquet", index=False)
+    series = SemanticSeries(
+        series_id="部门预算.部门", name="部门预算.部门",
+        axis_kind="categorical_comparison", row_label_column="部门",
+        column_label_columns=SUBJECTS,
+        data_path=str(tmp_path / "budget.parquet"),
+        source_table="t", description="部门预算",
+        extra_semantics={"shape": {
+            "shape_version": 1, "rows": 5, "row_labels": 5,
+            "measure_count": 4, "time_like": False, "non_negative": True,
+        }},
+    )
+    catalog = SeriesCatalog(datasets_dir=str(tmp_path), series=[series])
+
+    plans = [{
+        "plan_id": "1", "plan_name": "费用构成", "chart_type": "Sunburst",
+        "chart_title": "各部门费用构成", "series_id": "部门预算.部门",
+        "x_axis": "部门", "y_axis": SUBJECTS, "use_column_names": True,
+        "execution_order": 1,
+    }]
+    logs: list[str] = []
+    selected = diversify_plans(
+        plans, catalog, "用旭日图展示各部门的费用构成", agent_logs=logs,
+    )
+
+    assert len(selected) == 1
+    assert str(selected[0].get("chart_type")).lower() == "sunburst", (selected, logs)

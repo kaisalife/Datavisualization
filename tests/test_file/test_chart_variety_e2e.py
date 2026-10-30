@@ -130,8 +130,11 @@ async def test_high_frequency_sensor_chart_stays_readable(
     assert generation.get("ok") is True
     data = (generation.get("validation") or {}).get("data") or {}
     assert 0 < int(data.get("total_points") or 0) <= 1500, data
-    names = {item.get("name") for item in data.get("series") or []}
-    assert {"设备A温度", "设备B温度"} <= names, data
+    names = {str(item.get("name") or "") for item in data.get("series") or []}
+    # 重采样后系列名允许带聚合后缀（如"设备A温度均值"，图上画的就是均值），
+    # 但必须能对应回两台设备——只画一台或改名换设备都算失败
+    for device in ("设备A温度", "设备B温度"):
+        assert any(name.startswith(device) for name in names), (device, names)
 
 
 @pytest.fixture

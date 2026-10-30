@@ -204,6 +204,50 @@ def test_map_series_type_matches_data_check():
     assert chart_type_mismatch(bar_summary, "Map") is not None
 
 
+# ── 多样性守护：用户点名"地图 + 柱状图"组合不被改造 ───────────
+
+
+def test_diversify_keeps_explicit_map_with_bar(tmp_path: Path):
+    """AC-07 组合点名：'地图 + 柱状图'两图都要保留，Map 不被硬转成 Bar/Pie。"""
+    from service.data_ingestion.series.models import SeriesCatalog
+    from service.pipeline.chart_recommend import diversify_plans
+
+    df = pd.read_csv(CSV_PATH, encoding="gbk")
+    df.to_parquet(tmp_path / "province.parquet", index=False)
+    series = SemanticSeries(
+        series_id="各省销售.省份", name="各省销售.省份",
+        axis_kind="categorical_comparison", row_label_column="省份",
+        column_label_columns=["销售额（万元）"],
+        data_path=str(tmp_path / "province.parquet"),
+        source_table="t", description="省级销售额",
+        extra_semantics={"shape": {
+            "shape_version": 1, "rows": 32, "row_labels": 32,
+            "measure_count": 1, "time_like": False, "non_negative": True,
+        }},
+    )
+    catalog = SeriesCatalog(datasets_dir=str(tmp_path), series=[series])
+
+    def _plan(pid: str, chart_type: str) -> dict:
+        return {
+            "plan_id": pid, "plan_name": f"plan{pid}", "chart_type": chart_type,
+            "chart_title": f"plan{pid}", "series_id": "各省销售.省份",
+            "x_axis": "省份", "y_axis": ["销售额（万元）"],
+            "use_column_names": True, "execution_order": int(pid),
+        }
+
+    logs: list[str] = []
+    selected = diversify_plans(
+        [_plan("1", "Map"), _plan("2", "Bar")],
+        catalog,
+        "画两个图：一张各省销售额地图，一张柱状图排名",
+        agent_logs=logs,
+    )
+    types = [str(p.get("chart_type", "")).lower() for p in selected]
+    assert "map" in types, (types, logs)
+    assert "bar" in types, (types, logs)
+    assert len(selected) == 2  # 用户点名数量是硬上限
+
+
 # ── 资产捆绑内联（地图离线自包含） ────────────────────────────
 
 

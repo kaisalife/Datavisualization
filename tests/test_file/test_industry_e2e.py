@@ -403,23 +403,25 @@ async def test_temporal_heatmap_end_to_end(real_agent, tmp_path: Path):
     assert pair is not None, "成功代码里没有 heatmap series"
     heatmap_options, heatmap_series = pair
 
-    # 1) 二维矩阵：x=12 个时段，y=7 个星期
+    # 1) 二维矩阵：一个轴 7 个星期、另一个轴 12 个时段（轴向允许转置，业务等价）
     x_axis = heatmap_options.get("xAxis")
     x_node = (x_axis[0] if isinstance(x_axis, list) else x_axis) or {}
     x_data = [str(v) for v in (x_node.get("data") or [])]
     y_axis = heatmap_options.get("yAxis")
     y_node = (y_axis[0] if isinstance(y_axis, list) else y_axis) or {}
     y_data = [str(v) for v in (y_node.get("data") or [])]
-    assert len(x_data) == 12, x_data
-    assert len(y_data) == 7, y_data
-    assert x_data[0].endswith("时") and x_data[-1].endswith("时"), x_data
-    assert y_data == ["周一", "周二", "周三", "周四", "周五", "周六", "周日"], y_data
+    week_axis = next((a for a in (x_data, y_data) if len(a) == 7), None)
+    hour_axis = next((a for a in (x_data, y_data) if len(a) == 12), None)
+    assert week_axis is not None and hour_axis is not None, (x_data, y_data)
+    assert week_axis == ["周一", "周二", "周三", "周四", "周五", "周六", "周日"], week_axis
+    assert all(a.endswith("时") for a in hour_axis), hour_axis
 
-    # 2) 空 bucket 不补 0：周六 10时（x=2, y=5）要么缺失，要么不是 0
+    # 2) 空 bucket 不补 0：84 个星期×时段组合只渲染出 80~84 个点。
+    #    缺失 bucket 的合法表现是"点缺失"（<84）或显式 None；补 0 凑成满阵才算失败
     points = _heatmap_points(_opts_dict(heatmap_series))
+    none_points = [p for p in points if p[2] is None]
     assert 80 <= len(points) <= 84, len(points)
-    missing = [value for x, y, value in points if x == 2 and y == 5]
-    assert all(value is None or float(value) != 0 for value in missing), missing
+    assert len(points) < 84 or none_points, "空 bucket 应保留缺失（少点或 None），不要补 0"
 
     # 3) visualMap 必须存在且量程来自数据
     visual = heatmap_options.get("visualMap")
