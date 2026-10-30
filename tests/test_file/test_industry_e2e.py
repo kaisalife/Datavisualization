@@ -1,4 +1,4 @@
-"""行业场景端到端回归（真实模型）——P0 五个行业技能 + P1 零售促销 / 薪酬分布 / 日负荷。
+"""行业场景端到端回归（真实模型）——P0 五个行业技能 + P1 零售促销 / 薪酬分布 / 日负荷 / 组合。
 
 默认测试集排除 needs_llm；显式运行：
 
@@ -17,7 +17,8 @@
 - 转化漏斗：5 环节业务顺序、原始人数、`sort_="none"`、`max_` 不小于 120000；
 - 零售促销：Line/Area + markArea 两段促销窗口，区间字符串与 x 轴类目逐字对齐；
 - 薪酬分布：Boxplot + 120 个观测散点，散点类目与箱线图一致，保留 60,000 等离群值；
-- 日负荷：7 条日曲线 ×24 小时，峰谷 markArea 与 x 轴类目对齐，缺失小时不补 0。
+- 日负荷：7 条日曲线 ×24 小时，峰谷 markArea 与 x 轴类目对齐，缺失小时不补 0；
+- 金融组合：10 箱收益分布、-5.55% 最大回撤 Area、4×4 相关性 HeatMap（对角线 1）。
 """
 from __future__ import annotations
 
@@ -761,3 +762,121 @@ async def test_energy_load_profile_end_to_end(real_agent, tmp_path: Path):
     ]
     assert any(hour is not None and 17 <= hour <= 18 for hour in flat_hours), flat_hours
     assert any(hour is not None and 0 <= hour <= 2 for hour in flat_hours), flat_hours
+
+
+# ---------------------------------------------------------------------------
+# 金融组合收益 / 回撤 / 相关性场景
+# ---------------------------------------------------------------------------
+
+FINANCE_FIXTURE = (
+    Path(__file__).resolve().parents[1]
+    / "fixtures" / "industry" / "finance_portfolio" / "portfolio_nav.csv"
+)
+FINANCE_PROMPT = "帮我分析这个组合的收益分布、最大回撤和资产相关性，看看风险收益特征"
+
+
+def _heatmap_points(series: dict) -> list[tuple[int, int, float]]:
+    points: list[tuple[int, int, float]] = []
+    for item in series.get("data") or []:
+        raw = _opts_dict(item) if isinstance(item, dict) else item
+        if isinstance(raw, (list, tuple)) and len(raw) >= 3:
+            points.append((int(raw[0]), int(raw[1]), float(raw[2])))
+    return points
+
+
+async def test_finance_portfolio_end_to_end(real_agent, tmp_path: Path):
+    profile = await ingest(
+        DataSource(kind="file", path=str(FINANCE_FIXTURE), name="组合净值")
+    )
+    model_ = SimpleNamespace(
+        user_prompt=FINANCE_PROMPT,
+        file_paths=[str(FINANCE_FIXTURE)],
+        config=None,
+        mcp_prompt="",
+        skill_prompt="",
+        model_type="deepseek",
+    )
+
+    result = await run_agent_pipeline(
+        real_agent, model_, profile, tmp_path, task_id=None, max_iterations=18
+    )
+    logs = result["agent_logs"]
+    assert result["successful_charts"], "未产出任何图表\n" + "\n".join(logs[-10:])
+
+    chart_types = {
+        str((chart.get("plan") or {}).get("chart_type", "")).lower()
+        for chart in result["successful_charts"]
+    }
+    assert "histogram" in chart_types, chart_types
+    assert "heatmap" in chart_types, chart_types
+    assert chart_types & {"area", "line"}, chart_types
+
+    code_files = sorted(tmp_path.glob("**/code/*success*.py"))
+    assert code_files, f"没有 success 代码: {logs[-10:]}"
+    all_options = _replay_chart_options(code_files, tmp_path, "finance_replay")
+
+    # 1) 收益分布：Bar 频数合计 = 129（129 个日收益）
+    hist_pair = None
+    for opts in all_options:
+        for series_node in _series_nodes(opts):
+            series_dict = _opts_dict(series_node)
+            if str(series_dict.get("type")) != "bar":
+                continue
+            values = _series_values(series_dict)
+            if 5 <= len(values) <= 12 and abs(sum(values) - 129) <= 3:
+                hist_pair = (opts, series_dict)
+                break
+        if hist_pair:
+            break
+    assert hist_pair is not None, "未找到频数合计约 129 的收益分布 Bar"
+    hist_opts, hist_series = hist_pair
+    x_axis = hist_opts.get("xAxis")
+    x_node = (x_axis[0] if isinstance(x_axis, list) else x_axis) or {}
+    hist_labels = [str(value) for value in (x_node.get("data") or [])]
+    assert any("%" in value for value in hist_labels), hist_labels
+
+    # 2) 回撤：Line/Area 数值 <=0，最低点约 -5.55%
+    drawdown_series = None
+    for opts in all_options:
+        for series_node in _series_nodes(opts):
+            series_dict = _opts_dict(series_node)
+            if str(series_dict.get("type")) not in {"line", "area"}:
+                continue
+            values = _series_values(series_dict)
+            if len(values) >= 100 and min(values) <= -3 and max(values) <= 0.5:
+                drawdown_series = values
+                break
+        if drawdown_series:
+            break
+    assert drawdown_series is not None, "未找到回撤曲线"
+    assert min(drawdown_series) == pytest.approx(-5.55, abs=0.2)
+
+    # 3) 相关性 Heatmap：4×4，对角线 1，沪深300-中证500 ≈0.81
+    heat_pair = None
+    for opts in all_options:
+        for series_node in _series_nodes(opts):
+            series_dict = _opts_dict(series_node)
+            if str(series_dict.get("type")) == "heatmap":
+                points = _heatmap_points(series_dict)
+                if len(points) >= 9:
+                    heat_pair = (opts, series_dict, points)
+                    break
+        if heat_pair:
+            break
+    assert heat_pair is not None, "未找到相关性 Heatmap"
+    heat_opts, heat_series, points = heat_pair
+    x_axis = heat_opts.get("xAxis")
+    x_node = (x_axis[0] if isinstance(x_axis, list) else x_axis) or {}
+    assets = [str(value) for value in (x_node.get("data") or [])]
+    assert len(assets) == 4, assets
+    assert len(points) == 16, points
+    matrix = {(x, y): value for x, y, value in points}
+    assert all(abs(matrix.get((i, i), 0) - 1.0) <= 0.01 for i in range(4))
+    if "沪深300" in assets and "中证500" in assets:
+        i, j = assets.index("沪深300"), assets.index("中证500")
+        assert matrix.get((i, j), 0) == pytest.approx(0.81, abs=0.03)
+
+    visual = heat_opts.get("visualMap")
+    visual_node = _opts_dict(visual[0] if isinstance(visual, list) else visual) or {}
+    assert float(visual_node.get("min") or 0) <= -0.9, visual_node
+    assert float(visual_node.get("max") or 0) >= 0.9, visual_node
