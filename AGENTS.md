@@ -43,12 +43,13 @@
 .venv\Scripts\python.exe -m pip install pytest pytest-asyncio pytest-cov
 
 .venv\Scripts\python.exe -m pytest                                      # 默认核心链路（核心白名单，随用例增长；完整口径见下）
-.venv\Scripts\python.exe -m pytest -o addopts="" -m "not needs_llm and not needs_network" -q  # 完整免 LLM 回归（806 passed / 42 deselected）
+.venv\Scripts\python.exe -m pytest -o addopts="" -m "not needs_llm and not needs_network" -q  # 完整免 LLM 回归（806 passed / 61 deselected）
 .venv\Scripts\python.exe -m pytest tests/test_refactor_smoke.py -q       # 核心：接入/plan 冒烟
 .venv\Scripts\python.exe -m pytest tests/test_multimodal_tabularize.py -o addopts="" -q  # 扩展：多模态抽表
 .venv\Scripts\python.exe -m pytest tests/test_service_hardening.py -o addopts="" -q      # 扩展：探针 + 任务回收
 .venv\Scripts\python.exe -m pytest tests/test_chart_prompt_rules.py tests/test_llm_headers.py -o addopts="" -q  # 扩展：prompt/网关
 .venv\Scripts\python.exe -m pytest tests/test_file/test_end_to_end.py -o addopts="" -m "needs_llm and integration" -q   # 真模型
+.venv\Scripts\python.exe -m pytest tests/test_file/test_ablation_e2e.py -o addopts="" -m "needs_llm and integration" -q  # 消融实验（16 cells，约 30 分钟；指标落 runtime/ablation/）
 ```
 
 `pytest.ini` 的默认 `addopts` 只跑核心链路并排除 `needs_llm` / `needs_network` / `extended`；
@@ -377,7 +378,12 @@ $env:BACKEND_URL="http://localhost:5000"
   不要把“图片/PDF 就特殊处理”写进图表代码。
 - 技能是场景工作流，RAG 是 pyecharts API 示例，两者互补：技能告诉你“怎么处理这类数据”，
   RAG 告诉你“这个 API 怎么写”。新增场景优先加 skill/RAG 文档，不要在代码里堆
-  `if 列名 == "开盘"` 之类特判。
+  `if 列名 == "开盘"` 之类特判。两者贡献的量化证据见消融实验
+  （`tests/test_file/test_ablation_e2e.py`，2×2 因子 × 4 行业场景真机对照，
+  报告见 `docs/消融实验报告_2026-10-30.md`）——消融开关就三处 setattr：
+  `RAG.RAG_main.get_default_retriever`（生成阶段参考文档）、
+  `service.skills.get_skill_registry` 包属性 + `agent_plan_stage`/`chart_generator`
+  模块级绑定（技能索引与正文注入），别处不用动。
 - `SKILLS_DIR` 可覆盖技能目录。回归：`tests/test_skill_registry.py`。
 
 ### 用户自定义技能（skills_user/）

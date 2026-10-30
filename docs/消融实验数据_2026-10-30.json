@@ -1,0 +1,601 @@
+{
+  "description": "消融实验原始指标：2×2 因子（RAG×技能层）×4 行业场景，每 cell 取最终一次运行；china_map full/no_rag 为特征检查器修复后的整 cell 重测。采集口径见 tests/test_file/test_ablation_e2e.py。",
+  "generated_at": "2026-10-30T21:37:25",
+  "model": "deepseek-v4.1-flash",
+  "cells": [
+    {
+      "scenario": "pareto",
+      "config": "full",
+      "timestamp": "2026-10-30T21:16:59",
+      "model": "deepseek-v4.1-flash",
+      "planned_types": [
+        "Bar"
+      ],
+      "final_types": [
+        "Bar"
+      ],
+      "type_family_match": false,
+      "success": true,
+      "first_attempt_success": true,
+      "n_success_files": 1,
+      "n_failed_files": 0,
+      "feature_checks": {
+        "family_bar_line": true,
+        "n_categories_11": true,
+        "sum_102": true,
+        "bar_desc": true,
+        "dual_axis": true,
+        "markline_80": true
+      },
+      "feature_error": "",
+      "n_replayed_options": 1,
+      "feature_score": 1.0,
+      "tokens": {
+        "prompt": 42247,
+        "completion": 5976,
+        "total": 48223,
+        "calls": 6
+      },
+      "duration_s": 63.7
+    },
+    {
+      "scenario": "pareto",
+      "config": "no_rag",
+      "timestamp": "2026-10-30T21:17:49",
+      "model": "deepseek-v4.1-flash",
+      "planned_types": [
+        "Bar"
+      ],
+      "final_types": [
+        "Bar"
+      ],
+      "type_family_match": false,
+      "success": true,
+      "first_attempt_success": true,
+      "n_success_files": 1,
+      "n_failed_files": 0,
+      "feature_checks": {
+        "family_bar_line": true,
+        "n_categories_11": true,
+        "sum_102": true,
+        "bar_desc": true,
+        "dual_axis": true,
+        "markline_80": true
+      },
+      "feature_error": "",
+      "n_replayed_options": 1,
+      "feature_score": 1.0,
+      "tokens": {
+        "prompt": 41748,
+        "completion": 5546,
+        "total": 47294,
+        "calls": 6
+      },
+      "duration_s": 49.9
+    },
+    {
+      "scenario": "pareto",
+      "config": "no_skill",
+      "timestamp": "2026-10-30T21:19:06",
+      "model": "deepseek-v4.1-flash",
+      "planned_types": [
+        "Bar"
+      ],
+      "final_types": [
+        "Bar"
+      ],
+      "type_family_match": false,
+      "success": true,
+      "first_attempt_success": true,
+      "n_success_files": 1,
+      "n_failed_files": 0,
+      "feature_checks": {
+        "family_bar_line": true,
+        "n_categories_11": true,
+        "sum_102": true,
+        "bar_desc": true,
+        "dual_axis": true,
+        "markline_80": true
+      },
+      "feature_error": "",
+      "n_replayed_options": 1,
+      "feature_score": 1.0,
+      "tokens": {
+        "prompt": 35144,
+        "completion": 8969,
+        "total": 44113,
+        "calls": 6
+      },
+      "duration_s": 76.5
+    },
+    {
+      "scenario": "pareto",
+      "config": "none",
+      "timestamp": "2026-10-30T21:20:13",
+      "model": "deepseek-v4.1-flash",
+      "planned_types": [
+        "Bar"
+      ],
+      "final_types": [
+        "Bar"
+      ],
+      "type_family_match": false,
+      "success": true,
+      "first_attempt_success": true,
+      "n_success_files": 1,
+      "n_failed_files": 0,
+      "feature_checks": {
+        "family_bar_line": false,
+        "n_categories_11": true,
+        "sum_102": true,
+        "bar_desc": true,
+        "dual_axis": false,
+        "markline_80": false
+      },
+      "feature_error": "",
+      "n_replayed_options": 1,
+      "feature_score": 0.5,
+      "tokens": {
+        "prompt": 23544,
+        "completion": 7771,
+        "total": 31315,
+        "calls": 5
+      },
+      "duration_s": 66.8
+    },
+    {
+      "scenario": "spc",
+      "config": "full",
+      "timestamp": "2026-10-30T21:23:00",
+      "model": "deepseek-v4.1-flash",
+      "planned_types": [
+        "Line",
+        "Line",
+        "Histogram"
+      ],
+      "final_types": [
+        "Line",
+        "Line",
+        "Histogram"
+      ],
+      "type_family_match": true,
+      "success": true,
+      "first_attempt_success": true,
+      "n_success_files": 3,
+      "n_failed_files": 0,
+      "feature_checks": {
+        "family_control": true,
+        "markline_ge3": true,
+        "limits_match": true,
+        "markpoint_overlimit": true,
+        "n_points_29": true
+      },
+      "feature_error": "",
+      "n_replayed_options": 3,
+      "feature_score": 1.0,
+      "tokens": {
+        "prompt": 219566,
+        "completion": 26021,
+        "total": 245587,
+        "calls": 17
+      },
+      "duration_s": 166.5
+    },
+    {
+      "scenario": "spc",
+      "config": "no_rag",
+      "timestamp": "2026-10-30T21:24:20",
+      "model": "deepseek-v4.1-flash",
+      "planned_types": [
+        "Line",
+        "Histogram",
+        "Line"
+      ],
+      "final_types": [
+        "Line",
+        "Histogram",
+        "Line"
+      ],
+      "type_family_match": true,
+      "success": true,
+      "first_attempt_success": true,
+      "n_success_files": 3,
+      "n_failed_files": 0,
+      "feature_checks": {
+        "family_control": true,
+        "markline_ge3": true,
+        "limits_match": true,
+        "markpoint_overlimit": true,
+        "n_points_29": true
+      },
+      "feature_error": "",
+      "n_replayed_options": 3,
+      "feature_score": 1.0,
+      "tokens": {
+        "prompt": 135395,
+        "completion": 17759,
+        "total": 153154,
+        "calls": 11
+      },
+      "duration_s": 80.1
+    },
+    {
+      "scenario": "spc",
+      "config": "no_skill",
+      "timestamp": "2026-10-30T21:26:22",
+      "model": "deepseek-v4.1-flash",
+      "planned_types": [
+        "Line",
+        "Line"
+      ],
+      "final_types": [
+        "Line",
+        "Line"
+      ],
+      "type_family_match": true,
+      "success": true,
+      "first_attempt_success": true,
+      "n_success_files": 2,
+      "n_failed_files": 0,
+      "feature_checks": {
+        "family_control": true,
+        "markline_ge3": false,
+        "limits_match": false,
+        "markpoint_overlimit": false,
+        "n_points_29": true
+      },
+      "feature_error": "",
+      "n_replayed_options": 2,
+      "feature_score": 0.4,
+      "tokens": {
+        "prompt": 116828,
+        "completion": 17341,
+        "total": 134169,
+        "calls": 14
+      },
+      "duration_s": 121.0
+    },
+    {
+      "scenario": "spc",
+      "config": "none",
+      "timestamp": "2026-10-30T21:28:13",
+      "model": "deepseek-v4.1-flash",
+      "planned_types": [
+        "Line",
+        "Line",
+        "Histogram"
+      ],
+      "final_types": [
+        "Line",
+        "Line",
+        "Histogram"
+      ],
+      "type_family_match": true,
+      "success": true,
+      "first_attempt_success": true,
+      "n_success_files": 3,
+      "n_failed_files": 0,
+      "feature_checks": {
+        "family_control": true,
+        "markline_ge3": false,
+        "limits_match": false,
+        "markpoint_overlimit": false,
+        "n_points_29": true
+      },
+      "feature_error": "",
+      "n_replayed_options": 3,
+      "feature_score": 0.4,
+      "tokens": {
+        "prompt": 114768,
+        "completion": 14610,
+        "total": 129378,
+        "calls": 11
+      },
+      "duration_s": 111.7
+    },
+    {
+      "scenario": "china_map",
+      "config": "full",
+      "timestamp": "2026-10-30T21:35:59",
+      "model": "deepseek-v4.1-flash",
+      "planned_types": [
+        "Map"
+      ],
+      "final_types": [
+        "Map"
+      ],
+      "type_family_match": true,
+      "success": true,
+      "first_attempt_success": true,
+      "n_success_files": 1,
+      "n_failed_files": 0,
+      "feature_checks": {
+        "family_map": true,
+        "maptype_china": true,
+        "region_short": true,
+        "no_overseas": true,
+        "value_fidelity": true,
+        "visualmap_range": true,
+        "vm_follows_data": true,
+        "no_cdn": true,
+        "registermap_inline": true
+      },
+      "feature_error": "",
+      "n_replayed_options": 1,
+      "feature_score": 1.0,
+      "tokens": {
+        "prompt": 47412,
+        "completion": 3551,
+        "total": 50963,
+        "calls": 7
+      },
+      "duration_s": 45.8
+    },
+    {
+      "scenario": "china_map",
+      "config": "no_rag",
+      "timestamp": "2026-10-30T21:37:25",
+      "model": "deepseek-v4.1-flash",
+      "planned_types": [
+        "Map"
+      ],
+      "final_types": [
+        "Map"
+      ],
+      "type_family_match": true,
+      "success": true,
+      "first_attempt_success": true,
+      "n_success_files": 1,
+      "n_failed_files": 0,
+      "feature_checks": {
+        "family_map": true,
+        "maptype_china": true,
+        "region_short": true,
+        "no_overseas": true,
+        "value_fidelity": true,
+        "visualmap_range": true,
+        "vm_follows_data": true,
+        "no_cdn": true,
+        "registermap_inline": true
+      },
+      "feature_error": "",
+      "n_replayed_options": 1,
+      "feature_score": 1.0,
+      "tokens": {
+        "prompt": 44713,
+        "completion": 4987,
+        "total": 49700,
+        "calls": 9
+      },
+      "duration_s": 85.6
+    },
+    {
+      "scenario": "china_map",
+      "config": "no_skill",
+      "timestamp": "2026-10-30T21:30:35",
+      "model": "deepseek-v4.1-flash",
+      "planned_types": [
+        "Histogram",
+        "Map"
+      ],
+      "final_types": [
+        "Histogram",
+        "Map"
+      ],
+      "type_family_match": true,
+      "success": true,
+      "first_attempt_success": true,
+      "n_success_files": 2,
+      "n_failed_files": 0,
+      "feature_checks": {
+        "family_map": true,
+        "maptype_china": true,
+        "region_short": true,
+        "no_overseas": true,
+        "value_fidelity": true,
+        "visualmap_range": false,
+        "vm_follows_data": false,
+        "no_cdn": true,
+        "registermap_inline": true
+      },
+      "feature_error": "",
+      "n_replayed_options": 2,
+      "feature_score": 0.778,
+      "tokens": {
+        "prompt": 59563,
+        "completion": 7019,
+        "total": 66582,
+        "calls": 9
+      },
+      "duration_s": 49.6
+    },
+    {
+      "scenario": "china_map",
+      "config": "none",
+      "timestamp": "2026-10-30T21:31:07",
+      "model": "deepseek-v4.1-flash",
+      "planned_types": [
+        "Histogram",
+        "Map"
+      ],
+      "final_types": [
+        "Histogram",
+        "Map"
+      ],
+      "type_family_match": true,
+      "success": true,
+      "first_attempt_success": true,
+      "n_success_files": 2,
+      "n_failed_files": 0,
+      "feature_checks": {
+        "family_map": true,
+        "maptype_china": true,
+        "region_short": true,
+        "no_overseas": false,
+        "value_fidelity": true,
+        "visualmap_range": false,
+        "vm_follows_data": false,
+        "no_cdn": true,
+        "registermap_inline": true
+      },
+      "feature_error": "",
+      "n_replayed_options": 2,
+      "feature_score": 0.667,
+      "tokens": {
+        "prompt": 43814,
+        "completion": 4813,
+        "total": 48627,
+        "calls": 7
+      },
+      "duration_s": 32.2
+    },
+    {
+      "scenario": "wordcloud",
+      "config": "full",
+      "timestamp": "2026-10-30T21:32:00",
+      "model": "deepseek-v4.1-flash",
+      "planned_types": [
+        "WordCloud"
+      ],
+      "final_types": [
+        "WordCloud"
+      ],
+      "type_family_match": true,
+      "success": true,
+      "first_attempt_success": true,
+      "n_success_files": 1,
+      "n_failed_files": 0,
+      "feature_checks": {
+        "family_wordcloud": true,
+        "size_range_valid": true,
+        "size_upper_72": true,
+        "zero_freq_filtered": true,
+        "fidelity_456": true,
+        "fidelity_8": true,
+        "all_positive": true,
+        "no_cdn": true
+      },
+      "feature_error": "",
+      "n_replayed_options": 1,
+      "feature_score": 1.0,
+      "tokens": {
+        "prompt": 53482,
+        "completion": 4663,
+        "total": 58145,
+        "calls": 8
+      },
+      "duration_s": 52.2
+    },
+    {
+      "scenario": "wordcloud",
+      "config": "no_rag",
+      "timestamp": "2026-10-30T21:32:35",
+      "model": "deepseek-v4.1-flash",
+      "planned_types": [
+        "WordCloud"
+      ],
+      "final_types": [
+        "WordCloud"
+      ],
+      "type_family_match": true,
+      "success": true,
+      "first_attempt_success": true,
+      "n_success_files": 1,
+      "n_failed_files": 0,
+      "feature_checks": {
+        "family_wordcloud": true,
+        "size_range_valid": true,
+        "size_upper_72": true,
+        "zero_freq_filtered": true,
+        "fidelity_456": true,
+        "fidelity_8": true,
+        "all_positive": true,
+        "no_cdn": true
+      },
+      "feature_error": "",
+      "n_replayed_options": 1,
+      "feature_score": 1.0,
+      "tokens": {
+        "prompt": 32374,
+        "completion": 3694,
+        "total": 36068,
+        "calls": 6
+      },
+      "duration_s": 34.6
+    },
+    {
+      "scenario": "wordcloud",
+      "config": "no_skill",
+      "timestamp": "2026-10-30T21:33:07",
+      "model": "deepseek-v4.1-flash",
+      "planned_types": [
+        "WordCloud"
+      ],
+      "final_types": [
+        "WordCloud"
+      ],
+      "type_family_match": true,
+      "success": true,
+      "first_attempt_success": true,
+      "n_success_files": 1,
+      "n_failed_files": 0,
+      "feature_checks": {
+        "family_wordcloud": true,
+        "size_range_valid": true,
+        "size_upper_72": true,
+        "zero_freq_filtered": true,
+        "fidelity_456": true,
+        "fidelity_8": false,
+        "all_positive": true,
+        "no_cdn": true
+      },
+      "feature_error": "",
+      "n_replayed_options": 1,
+      "feature_score": 0.875,
+      "tokens": {
+        "prompt": 26926,
+        "completion": 3389,
+        "total": 30315,
+        "calls": 6
+      },
+      "duration_s": 32.3
+    },
+    {
+      "scenario": "wordcloud",
+      "config": "none",
+      "timestamp": "2026-10-30T21:33:49",
+      "model": "deepseek-v4.1-flash",
+      "planned_types": [
+        "WordCloud"
+      ],
+      "final_types": [
+        "WordCloud"
+      ],
+      "type_family_match": true,
+      "success": true,
+      "first_attempt_success": true,
+      "n_success_files": 1,
+      "n_failed_files": 0,
+      "feature_checks": {
+        "family_wordcloud": true,
+        "size_range_valid": true,
+        "size_upper_72": true,
+        "zero_freq_filtered": true,
+        "fidelity_456": true,
+        "fidelity_8": true,
+        "all_positive": true,
+        "no_cdn": true
+      },
+      "feature_error": "",
+      "n_replayed_options": 1,
+      "feature_score": 1.0,
+      "tokens": {
+        "prompt": 24314,
+        "completion": 4321,
+        "total": 28635,
+        "calls": 6
+      },
+      "duration_s": 42.3
+    }
+  ]
+}
