@@ -171,7 +171,10 @@ $env:BACKEND_URL="http://localhost:5000"
   关闭查看器时清空 `viewerChart`。
 - **图表数据导出**：`GET /api/chart-data/<chart_id>` 从资产 `data_path` 读 parquet 返回
   UTF-8 BOM CSV；查看器工具栏「数据」与资产页「数据」按钮走 `downloadDataExport`。
-  Rust 侧 `download_export` 只允许 `/api/data-profile/export` 与 `/api/chart-data/` 前缀。
+  `GET /api/chart-bundle/<chart_id>` 打包 `chart.html + data.csv + README.txt`；明细缺失时
+  仍返回 HTML 并写 `data_missing.txt`，不阻断分发。资产页「打包」按钮走同一桥接。
+  Rust 侧 `download_export` 只允许 `/api/data-profile/export`、`/api/chart-data/`、
+  `/api/chart-bundle/` 前缀。
 - **列表用事件委托**：对话列表/文件树不再拼内联 `onclick`，改 `data-action` / `data-id` /
   `data-add-path`，由容器统一处理；行加 `role="button" tabindex="0"`，Enter/Space 与点击等价。
   搜索输入 120ms 防抖（`filterConversations` / `filterFiles`）；多选只更新单行，不重建整个列表。

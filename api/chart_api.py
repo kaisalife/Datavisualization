@@ -4,11 +4,13 @@
 POST /api/generate-chart-with-prompt   提交生成任务
 GET  /api/chart/<chart_id>             获取图表 HTML
 GET  /api/chart-data/<chart_id>        下载图表 series 明细 CSV
+GET  /api/chart-bundle/<chart_id>      下载图表 HTML + 明细 CSV 的 ZIP
 """
 import io
 import json
 import re
 import uuid
+import zipfile
 from datetime import datetime
 from pathlib import Path
 
@@ -314,21 +316,150 @@ def get_chart_data(chart_id):
             ErrorResponse(detail=f"未找到图表资产: {chart_id}").model_dump()
         ), 404
 
+    resolved, error_status, data_error = _asset_data_path(asset)
+    if resolved is None:
+        return jsonify(ErrorResponse(detail=data_error).model_dump()), error_status
+
+    try:
+        import pandas as pd
+
+        df = pd.read_parquet(resolved)
+    except Exception as e:
+        logger.warning("chart_data_read_failed", chart_id=chart_id, error=str(e))
+        return jsonify(
+            ErrorResponse(detail=f"读取图表数据失败: {e}").model_dump()
+        ), 500
+
+    csv_bytes = df.to_csv(index=False).encode("utf-8-sig")
+    filename = _chart_data_filename(
+        str(asset.get("series_id") or ""), resolved.stem
+    )
+    return send_file(
+        io.BytesIO(csv_bytes),
+        mimetype="text/csv",
+        as_attachment=True,
+        download_name=filename,
+    )
+
+
+@chart_bp.route("/chart-bundle/<chart_id>", methods=["GET"])
+@monitor_response("chart_api:chart_bundle")
+def get_chart_bundle(chart_id):
+    """下载图表 HTML + 明细 CSV 的 ZIP 包。
+
+    明细数据缺失（自备读取模式/会话已清理）时仍返回 HTML，并在包内写入
+    ``data_missing.txt`` 说明原因，不阻断图表本身的分发。
+    """
+    auth_error = check_api_key()
+    if auth_error:
+        return auth_error
+
+    if not chart_id or "/" in chart_id or "\\" in chart_id or ".." in chart_id:
+        return jsonify(ErrorResponse(detail="Invalid chart ID").model_dump()), 400
+
+    from service.runtime.chart_assets import find_asset_by_chart_id
+
+    asset = find_asset_by_chart_id(chart_id)
+    if asset is None:
+        return jsonify(
+            ErrorResponse(detail=f"未找到图表资产: {chart_id}").model_dump()
+        ), 404
+
+    chart_path = _asset_chart_path(asset)
+    if chart_path is None:
+        return jsonify(
+            ErrorResponse(detail="图表 HTML 不存在或路径不合法").model_dump()
+        ), 404
+
+    data_path, _, data_error = _asset_data_path(asset)
+    title = str(
+        asset.get("chart_title") or asset.get("plan_name") or chart_path.stem
+    )
+    readme = (
+        f"图表: {title}\n"
+        f"类型: {asset.get('chart_type') or '-'}\n"
+        f"版本: {asset.get('version') or 0}\n"
+        f"series: {asset.get('series_id') or '-'}\n"
+        f"生成时间: {asset.get('created_at') or '-'}\n\n"
+        "chart.html 可直接双击打开（echarts 已内联）；\n"
+        "data.csv 是该图表使用的 series 明细（UTF-8 BOM，Excel 可直接打开）。\n"
+    )
+
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("chart.html", chart_path.read_bytes())
+        archive.writestr("README.txt", readme.encode("utf-8"))
+        if data_path is not None:
+            try:
+                import pandas as pd
+
+                df = pd.read_parquet(data_path)
+                archive.writestr(
+                    "data.csv", df.to_csv(index=False).encode("utf-8-sig")
+                )
+            except Exception as e:
+                logger.warning(
+                    "chart_bundle_data_failed", chart_id=chart_id, error=str(e)
+                )
+                archive.writestr(
+                    "data_error.txt",
+                    f"读取图表明细失败: {e}\n".encode("utf-8"),
+                )
+        else:
+            archive.writestr(
+                "data_missing.txt",
+                (data_error + "\n").encode("utf-8"),
+            )
+
+    buffer.seek(0)
+    filename = _safe_download_stem(title, "chart_bundle") + ".zip"
+    return send_file(
+        buffer,
+        mimetype="application/zip",
+        as_attachment=True,
+        download_name=filename,
+    )
+
+
+def _is_relative_to(path: Path, root: Path) -> bool:
+    """Python 3.8 兼容的 Path.is_relative_to（防路径穿越）。"""
+    try:
+        path.relative_to(root)
+        return True
+    except ValueError:
+        return False
+
+
+def _asset_chart_path(asset: dict) -> Path | None:
+    """资产里的图表 HTML 路径必须存在且位于 charts 根目录下。"""
+    raw = str(asset.get("chart_path") or "").strip()
+    if not raw:
+        return None
+    path = Path(raw)
+    if not path.is_file():
+        return None
+    from service.runtime.constants import get_charts_dir
+
+    resolved = path.resolve()
+    if not _is_relative_to(resolved, get_charts_dir().resolve()):
+        return None
+    return resolved
+
+
+def _asset_data_path(asset: dict) -> tuple[Path | None, int, str]:
+    """解析资产 data_path，并限制在 datasets 会话目录/图表 data 副本内。
+
+    Returns:
+        (resolved_path, error_status, error_detail)；成功时 path 非空、status=200。
+    """
     data_path = str(asset.get("data_path") or "").strip()
     if not data_path:
-        return jsonify(
-            ErrorResponse(detail="该图表没有可导出的明细数据（自备读取模式）").model_dump()
-        ), 404
-
+        return None, 404, "该图表没有可导出的明细数据（自备读取模式）"
     path = Path(data_path)
     if not path.is_file():
-        return jsonify(
-            ErrorResponse(detail="图表明细数据已不存在，请重新生成图表").model_dump()
-        ), 404
+        return None, 404, "图表明细数据已不存在，请重新生成图表"
 
-    # 只允许 datasets 会话目录或本图表输出目录下的 data/ 副本
     from service.data_ingestion.series_manager import get_datasets_root
-
     from service.runtime.constants import get_charts_dir
 
     allowed_roots = [get_datasets_root()]
@@ -345,46 +476,23 @@ def get_chart_data(chart_id):
         for root in allowed_roots
         if str(root)
     ):
-        return jsonify(ErrorResponse(detail="图表数据路径不可用").model_dump()), 400
-
-    try:
-        import pandas as pd
-
-        df = pd.read_parquet(resolved)
-    except Exception as e:
-        logger.warning("chart_data_read_failed", chart_id=chart_id, error=str(e))
-        return jsonify(
-            ErrorResponse(detail=f"读取图表数据失败: {e}").model_dump()
-        ), 500
-
-    csv_bytes = df.to_csv(index=False).encode("utf-8-sig")
-    filename = _chart_data_filename(
-        str(asset.get("series_id") or ""), path.stem
-    )
-    return send_file(
-        io.BytesIO(csv_bytes),
-        mimetype="text/csv",
-        as_attachment=True,
-        download_name=filename,
-    )
+        return None, 400, "图表数据路径不可用"
+    return resolved, 200, ""
 
 
-def _is_relative_to(path: Path, root: Path) -> bool:
-    """Python 3.8 兼容的 Path.is_relative_to（防路径穿越）。"""
-    try:
-        path.relative_to(root)
-        return True
-    except ValueError:
-        return False
+def _safe_download_stem(value: str, fallback: str) -> str:
+    """下载文件名主体：保留中文，去掉 Windows 非法字符/路径分隔符。"""
+    base = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', "_", str(value or ""))
+    base = re.sub(r"\s+", "_", base).strip(" ._")
+    for suffix in (".zip", ".csv"):
+        if base.lower().endswith(suffix):
+            base = base[: -len(suffix)].rstrip(" ._")
+    return base[:80] or fallback
 
 
 def _chart_data_filename(series_id: str, fallback: str) -> str:
     """生成 Excel 友好的 CSV 下载名（保留中文，去掉 Windows 非法字符）。"""
-    base = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', "_", str(series_id or fallback or "chart_data"))
-    base = re.sub(r"\s+", "_", base).strip(" ._")
-    if base.lower().endswith(".csv"):
-        base = base[:-4].rstrip(" ._")
-    return (base[:80] or "chart_data") + ".csv"
+    return _safe_download_stem(series_id or fallback, "chart_data") + ".csv"
 
 
 @chart_bp.route("/chart/<chart_id>", methods=["GET"])

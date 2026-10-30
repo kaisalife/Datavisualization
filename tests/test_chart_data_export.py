@@ -1,7 +1,9 @@
 """图表明细 CSV 导出：资产反查、数据副本、路径安全（无需 LLM）。"""
 from __future__ import annotations
 
+import io
 import json
+import zipfile
 from pathlib import Path
 
 import pandas as pd
@@ -116,6 +118,56 @@ def test_path_outside_allowed_roots_rejected(client, chart_assets, tmp_path, mon
     resp = client.get("/api/chart-data/chart_p1_20260101_000000.html")
     assert resp.status_code == 400
     assert "路径不可用" in resp.get_json()["detail"]
+
+
+def test_export_chart_bundle_zip(client, chart_assets):
+    chart = chart_assets["chart"]
+
+    resp = client.get(f"/api/chart-bundle/{chart.name}")
+
+    assert resp.status_code == 200, resp.get_data(as_text=True)
+    assert resp.mimetype == "application/zip"
+    assert ".zip" in resp.headers.get("Content-Disposition", "")
+    with zipfile.ZipFile(io.BytesIO(resp.data)) as archive:
+        names = set(archive.namelist())
+        assert {"chart.html", "README.txt", "data.csv"}.issubset(names)
+        assert "echarts" in archive.read("chart.html").decode("utf-8")
+        csv_text = archive.read("data.csv").decode("utf-8-sig")
+        assert "月份,销售额" in csv_text
+        readme = archive.read("README.txt").decode("utf-8")
+        assert "月度销售趋势" in readme
+
+
+def test_bundle_without_data_still_returns_html(client, chart_assets, monkeypatch):
+    import service.runtime.chart_assets as assets
+
+    asset = dict(chart_assets["asset"])
+    asset["data_path"] = ""
+    monkeypatch.setattr(assets, "find_asset_by_chart_id", lambda *_a, **_k: asset)
+
+    resp = client.get("/api/chart-bundle/chart_p1_20260101_000000.html")
+    assert resp.status_code == 200
+    with zipfile.ZipFile(io.BytesIO(resp.data)) as archive:
+        names = set(archive.namelist())
+        assert "chart.html" in names
+        assert "data_missing.txt" in names
+        assert "data.csv" not in names
+
+
+def test_bundle_rejects_chart_html_outside_charts_root(
+    client, chart_assets, tmp_path, monkeypatch
+):
+    import service.runtime.chart_assets as assets
+
+    outside = tmp_path / "outside.html"
+    outside.write_text("<html>outside</html>", encoding="utf-8")
+    asset = dict(chart_assets["asset"])
+    asset["chart_path"] = str(outside)
+    monkeypatch.setattr(assets, "find_asset_by_chart_id", lambda *_a, **_k: asset)
+
+    resp = client.get("/api/chart-bundle/chart_p1_20260101_000000.html")
+    assert resp.status_code == 404
+    assert "路径不合法" in resp.get_json()["detail"]
 
 
 def test_unknown_api_route_returns_404_not_500(client):

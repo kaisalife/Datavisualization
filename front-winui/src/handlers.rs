@@ -537,6 +537,7 @@ impl MainModel {
         let url = data.get("url").and_then(|v| v.as_str()).unwrap_or("");
         if !url.starts_with("/api/data-profile/export")
             && !url.starts_with("/api/chart-data/")
+            && !url.starts_with("/api/chart-bundle/")
         {
             self.js_show_toast("导出地址无效", "error");
             return Ok(true);

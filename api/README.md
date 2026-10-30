@@ -28,6 +28,7 @@ api/
 | `POST` | `/api/task/<task_id>/cancel` | `task_api.py` | ✅ | 请求取消任务 |
 | `GET`  | `/api/chart/<chart_id>` | `chart_api.py` | ❌ | 获取生成的图表 HTML |
 | `GET`  | `/api/chart-data/<chart_id>` | `chart_api.py` | ✅ | 下载该图表使用的 series 明细 CSV |
+| `GET`  | `/api/chart-bundle/<chart_id>` | `chart_api.py` | ✅ | 下载图表 HTML + 明细 CSV 的 ZIP |
 | `POST` | `/api/optimize-chart` | `chart_api.py` | ✅ | 单图二次优化（异步，只跑优化 agent） |
 | `GET`  | `/api/task-assets/<task_id>` | `chart_api.py` | ✅ | 任务图表资产清单（前端资产卡） |
 | `GET`  | `/api/conversation-assets/<id>` | `chart_api.py` | ✅ | 当前对话资产（含优化版本链） |

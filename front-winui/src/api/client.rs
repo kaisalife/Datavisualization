@@ -434,6 +434,7 @@ impl ApiClient {
     pub async fn download_export(&self, path: &str) -> Result<Vec<u8>> {
         if !path.starts_with("/api/data-profile/export")
             && !path.starts_with("/api/chart-data/")
+            && !path.starts_with("/api/chart-bundle/")
         {
             anyhow::bail!("不支持的导出地址");
         }
