@@ -43,13 +43,13 @@
 .venv\Scripts\python.exe -m pip install pytest pytest-asyncio pytest-cov
 
 .venv\Scripts\python.exe -m pytest                                      # 默认核心链路（核心白名单，随用例增长；完整口径见下）
-.venv\Scripts\python.exe -m pytest -o addopts="" -m "not needs_llm and not needs_network" -q  # 完整免 LLM 回归（806 passed / 61 deselected）
+.venv\Scripts\python.exe -m pytest -o addopts="" -m "not needs_llm and not needs_network" -q  # 完整免 LLM 回归（814 passed / 65 deselected）
 .venv\Scripts\python.exe -m pytest tests/test_refactor_smoke.py -q       # 核心：接入/plan 冒烟
 .venv\Scripts\python.exe -m pytest tests/test_multimodal_tabularize.py -o addopts="" -q  # 扩展：多模态抽表
 .venv\Scripts\python.exe -m pytest tests/test_service_hardening.py -o addopts="" -q      # 扩展：探针 + 任务回收
 .venv\Scripts\python.exe -m pytest tests/test_chart_prompt_rules.py tests/test_llm_headers.py -o addopts="" -q  # 扩展：prompt/网关
 .venv\Scripts\python.exe -m pytest tests/test_file/test_end_to_end.py -o addopts="" -m "needs_llm and integration" -q   # 真模型
-.venv\Scripts\python.exe -m pytest tests/test_file/test_ablation_e2e.py -o addopts="" -m "needs_llm and integration" -q  # 消融实验（16 cells，约 30 分钟；指标落 runtime/ablation/）
+.venv\Scripts\python.exe -m pytest tests/test_file/test_ablation_e2e.py -o addopts="" -m "needs_llm and integration" -q  # 消融实验（20 cells，约 35-40 分钟；指标落 runtime/ablation/，跑完快照进 docs）
 ```
 
 `pytest.ini` 的默认 `addopts` 只跑核心链路并排除 `needs_llm` / `needs_network` / `extended`；
@@ -275,6 +275,12 @@ $env:BACKEND_URL="http://localhost:5000"
 - **RAG 查询缓存**：`chart_rag._cached_retrieve()` 按 `(retriever, query)` 缓存成功检索结果
   （TTL `CHART_RAG_CACHE_TTL` 默认 600s，LRU `CHART_RAG_CACHE_MAX` 默认 128；检索异常不缓存）。
   同类型多图第二次检索约 0.74s → 0.006s。知识库增量同步后等 TTL 过期或重启服务。
+- **按需 RAG**：`CHART_RAG_MODE=on_demand` 让首轮生成不检索（省 prompt token），
+  进入 debug 轮次才检索注入（`chart_generator._reference_docs_for_attempt` +
+  `chart_debugger.debug_code(reference_docs=...)` 两条修复路径）；默认 `always`
+  （首轮即检索，历史行为）。依据：消融实验显示强先验模型首轮质量不依赖 RAG、
+  文档抬高每轮 prompt（docs/消融实验报告_2026-10-30.md §4.2/§4.4/§7）——
+  on_demand 真机 4 场景特征分 1.000、token −20%。回归：`tests/test_chart_rag_on_demand.py`。
 - 回归：`tests/test_agent_loop.py`（MCP 惰性 / should_stop）、
   `tests/test_agent_plan_fallback.py::test_plan_stage_stops_after_explicit_target`、
   `tests/test_plan_contract.py::test_data_profile_prompt_can_exclude_series_index` /

@@ -1,6 +1,6 @@
 {
   "description": "消融实验原始指标：2×2 因子（RAG×技能层）×4 行业场景，每 cell 取最终一次运行；china_map full/no_rag 为特征检查器修复后的整 cell 重测。采集口径见 tests/test_file/test_ablation_e2e.py。",
-  "generated_at": "2026-10-30T21:37:25",
+  "generated_at": "2026-10-30T22:33:45",
   "model": "deepseek-v4.1-flash",
   "cells": [
     {
@@ -142,6 +142,41 @@
         "calls": 5
       },
       "duration_s": 66.8
+    },
+    {
+      "scenario": "pareto",
+      "config": "on_demand",
+      "timestamp": "2026-10-30T22:28:13",
+      "model": "deepseek-v4.1-flash",
+      "planned_types": [
+        "Bar"
+      ],
+      "final_types": [
+        "Bar"
+      ],
+      "type_family_match": true,
+      "success": true,
+      "first_attempt_success": true,
+      "n_success_files": 1,
+      "n_failed_files": 0,
+      "feature_checks": {
+        "family_bar_line": true,
+        "n_categories_11": true,
+        "sum_102": true,
+        "bar_desc": true,
+        "dual_axis": true,
+        "markline_80": true
+      },
+      "feature_error": "",
+      "n_replayed_options": 1,
+      "feature_score": 1.0,
+      "tokens": {
+        "prompt": 73191,
+        "completion": 11709,
+        "total": 84900,
+        "calls": 11
+      },
+      "duration_s": 178.5
     },
     {
       "scenario": "spc",
@@ -292,6 +327,44 @@
         "calls": 11
       },
       "duration_s": 111.7
+    },
+    {
+      "scenario": "spc",
+      "config": "on_demand",
+      "timestamp": "2026-10-30T22:31:43",
+      "model": "deepseek-v4.1-flash",
+      "planned_types": [
+        "Line",
+        "Line",
+        "Histogram"
+      ],
+      "final_types": [
+        "Line",
+        "Line",
+        "Histogram"
+      ],
+      "type_family_match": true,
+      "success": true,
+      "first_attempt_success": true,
+      "n_success_files": 3,
+      "n_failed_files": 0,
+      "feature_checks": {
+        "family_control": true,
+        "markline_ge3": true,
+        "limits_match": true,
+        "markpoint_overlimit": true,
+        "n_points_29": true
+      },
+      "feature_error": "",
+      "n_replayed_options": 3,
+      "feature_score": 1.0,
+      "tokens": {
+        "prompt": 131871,
+        "completion": 12830,
+        "total": 144701,
+        "calls": 11
+      },
+      "duration_s": 209.0
     },
     {
       "scenario": "china_map",
@@ -450,6 +523,44 @@
       "duration_s": 32.2
     },
     {
+      "scenario": "china_map",
+      "config": "on_demand",
+      "timestamp": "2026-10-30T22:33:01",
+      "model": "deepseek-v4.1-flash",
+      "planned_types": [
+        "Map"
+      ],
+      "final_types": [
+        "Map"
+      ],
+      "type_family_match": true,
+      "success": true,
+      "first_attempt_success": true,
+      "n_success_files": 1,
+      "n_failed_files": 0,
+      "feature_checks": {
+        "family_map": true,
+        "maptype_china": true,
+        "region_short": true,
+        "no_overseas": true,
+        "value_fidelity": true,
+        "visualmap_range": true,
+        "vm_follows_data": true,
+        "no_cdn": true,
+        "registermap_inline": true
+      },
+      "feature_error": "",
+      "n_replayed_options": 1,
+      "feature_score": 1.0,
+      "tokens": {
+        "prompt": 56468,
+        "completion": 4734,
+        "total": 61202,
+        "calls": 8
+      },
+      "duration_s": 78.3
+    },
+    {
       "scenario": "wordcloud",
       "config": "full",
       "timestamp": "2026-10-30T21:32:00",
@@ -596,6 +707,43 @@
         "calls": 6
       },
       "duration_s": 42.3
+    },
+    {
+      "scenario": "wordcloud",
+      "config": "on_demand",
+      "timestamp": "2026-10-30T22:33:45",
+      "model": "deepseek-v4.1-flash",
+      "planned_types": [
+        "WordCloud"
+      ],
+      "final_types": [
+        "WordCloud"
+      ],
+      "type_family_match": true,
+      "success": true,
+      "first_attempt_success": true,
+      "n_success_files": 1,
+      "n_failed_files": 0,
+      "feature_checks": {
+        "family_wordcloud": true,
+        "size_range_valid": true,
+        "size_upper_72": true,
+        "zero_freq_filtered": true,
+        "fidelity_456": true,
+        "fidelity_8": true,
+        "all_positive": true,
+        "no_cdn": true
+      },
+      "feature_error": "",
+      "n_replayed_options": 1,
+      "feature_score": 1.0,
+      "tokens": {
+        "prompt": 28674,
+        "completion": 3239,
+        "total": 31913,
+        "calls": 5
+      },
+      "duration_s": 44.1
     }
   ]
 }

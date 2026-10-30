@@ -163,6 +163,9 @@ series 模式（read_recipe_hint 非空时）：
 ## 按需技能指南（可能为“无”）
 {skill_context}
 
+## pyecharts 参考示例（可能为“无”，有则优先对照正确 API 用法）
+{reference_docs}
+
 常见错误：
 - KeyError: 列名与 dataset_summary 不匹配，用原始列名
 - TypeError/ValueError: NaN 未清洗，加 df.fillna(0) 或 pd.to_numeric(errors='coerce')
@@ -199,4 +202,5 @@ def get_agent_debug_chart_prompt() -> ChatPromptTemplate:
         user_config="(未提供)",
         read_recipe_hint="(无)",
         skill_context="(无)",
+        reference_docs="(无)",
     )

@@ -59,8 +59,19 @@ def _build_debug_message(
     *, plan_details: str, failed_code: str, error: str,
     dataset_summary: str, read_recipe_hint: str,
     skill_context: str = "(无)",
+    reference_docs: str = "",
 ) -> str:
-    """构建 debug agent 初始消息（任务 + 证据 + 工具说明 + 输出契约）。"""
+    """构建 debug agent 初始消息（任务 + 证据 + 工具说明 + 输出契约）。
+
+    reference_docs 是按需 RAG 注入的 pyecharts 参考示例（首轮生成不带、
+    修复回合才有——见 chart_generator._reference_docs_for_attempt）。
+    """
+    docs_section = ""
+    if str(reference_docs or "").strip():
+        docs_section = f"""
+
+## pyecharts 参考示例（按计划类型检索，对照正确 API 用法）
+{reference_docs}"""
     return f"""修复下面这段图表生成代码。你有两个工具可用：
 - run_code: 在沙箱中试跑代码，拿到真实报错/输出（series 模式下读取代码会自动拼在你的代码开头）
 - read_series_sample: 只读查看某个语义 series 的真实数据（列名/取值/分布）
@@ -90,7 +101,7 @@ def _build_debug_message(
 {read_recipe_hint}
 
 ## 按需技能指南（可能为“无”）
-{skill_context}"""
+{skill_context}{docs_section}"""
 
 
 async def debug_with_agent(
@@ -122,12 +133,15 @@ async def debug_code(
     dataset_summary: str, read_recipe_hint: str,
     output_folder: Path, catalog, read_code: str,
     skill_context: str = "(无)",
+    reference_docs: str = "",
 ) -> str:
     """统一 debug 入口：agent 工具循环优先，prompt 重试兜底。
 
     Args:
         catalog: 语义 series 目录（供 read_series_sample）
         read_code: 真实读取代码（守护层拼接，可能为空=自备读取模式）
+        reference_docs: 按需 RAG 的 pyecharts 参考示例（按需模式首轮为空，
+            进入 debug 前由 generate_single_chart 检索补上）
 
     Returns:
         修复后代码（两个路径都失败时可能为空串）
@@ -140,6 +154,7 @@ async def debug_code(
             dataset_summary=dataset_summary,
             read_recipe_hint=read_recipe_hint,
             skill_context=skill_context,
+            reference_docs=reference_docs,
         )
         new_code, logs = await debug_with_agent(chat, tools=tools, message=message)
         for line in logs:
@@ -161,5 +176,6 @@ async def debug_code(
         "user_config": "(未提供)",
         "read_recipe_hint": read_recipe_hint,
         "skill_context": skill_context,
+        "reference_docs": reference_docs or "(无)",
     })
     return extract_code_from_response(content)

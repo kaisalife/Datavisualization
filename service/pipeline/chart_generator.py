@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import json
+import os
 import time
 from pathlib import Path
 
@@ -29,6 +30,24 @@ except ImportError:
     from ..plan_models import plan_get
 
 logger = get_logger(__name__)
+
+
+def _reference_docs_for_attempt(retriever, plan: dict, attempt: int) -> str:
+    """按 ``CHART_RAG_MODE`` 决定本次尝试是否注入 RAG 参考文档。
+
+    - ``always``（默认）：首轮生成即检索（历史行为，检索结果带 TTL 缓存）；
+    - ``on_demand``：首轮不检索（省 prompt token），进入 debug 轮次才检索注入，
+      作为修复回合的 API 兜底——消融证据（docs/消融实验报告_2026-10-30.md
+      §4.2）显示强先验模型首轮质量不依赖 RAG，调试/修错才是它有边际价值的场景。
+
+    retriever 为 None（RAG 未加载/关闭）时恒返回空串。
+    """
+    if retriever is None:
+        return ""
+    mode = (os.getenv("CHART_RAG_MODE", "always") or "always").strip().lower()
+    if attempt == 0 and mode == "on_demand":
+        return ""
+    return retrieve_reference_docs(retriever, plan)
 
 
 def _build_series_hint(series_id: str, df_preview: str = "") -> str:
@@ -161,7 +180,7 @@ async def generate_single_chart(
         except Exception as e:
             logger.warning("series 预览失败", series_id=series_id, error=str(e))
     series_hint = _build_series_hint(series_id, df_preview)
-    reference_docs = retrieve_reference_docs(retriever, plan)
+    reference_docs = _reference_docs_for_attempt(retriever, plan, attempt=0)
     # 技能按计划类型 + series 形态选择；只有命中时才把完整正文放进 prompt。
     # user_prompt 必须传：require_keywords 门控（如同为 Bar+comparison 的普通排行
     # 与帕累托）要靠用户话术区分，不传则这类技能在生成阶段永远注入不进来。
@@ -194,6 +213,9 @@ async def generate_single_chart(
             code = extract_code_from_response(content)
         else:
             # debug：agent 工具循环优先（真实报错 + 真实数据），prompt 重试兜底
+            # 按需 RAG：首轮没检索的，修复回合补上（API 示例对修错有边际价值）
+            if not reference_docs and retriever is not None:
+                reference_docs = _reference_docs_for_attempt(retriever, plan, attempt)
             from service.pipeline.chart_debugger import debug_code
             code = await debug_code(
                 chat,
@@ -208,6 +230,7 @@ async def generate_single_chart(
                 catalog=catalog,
                 read_code=read_code,
                 skill_context=skill_context,
+                reference_docs=reference_docs,
             )
         final_code = code
 

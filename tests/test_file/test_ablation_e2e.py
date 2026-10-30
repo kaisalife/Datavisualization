@@ -7,19 +7,21 @@
 场景口径（fixture / 话术 / 基准数字）与 tests/test_file/test_industry_e2e.py
 完全一致，保证消融差异只来自被消融组件。
 
-默认测试集排除 needs_llm；显式运行（16 cells，约 30 分钟）：
+默认测试集排除 needs_llm；显式运行（20 cells，约 35-40 分钟）：
 
     .venv/Scripts/python.exe -m pytest tests/test_file/test_ablation_e2e.py \
         -o addopts="" -m "needs_llm and integration" -q
 
-配置矩阵（2×2 因子，scenario-major 交错执行以平衡模型漂移）：
+配置矩阵（2×2 因子 + 消融衍生的按需档，scenario-major 交错执行以平衡模型漂移）：
 
-- full     ：RAG + 技能（生产配置）
-- no_rag   ：RAG 检索关闭——get_default_retriever 返回 None，
+- full      ：RAG + 技能（生产配置）
+- no_rag    ：RAG 检索关闭——get_default_retriever 返回 None，
              生成 prompt 不注入任何参考文档
-- no_skill ：技能层关闭——规划技能索引、生成阶段 context_for_plan 正文、
+- no_skill  ：技能层关闭——规划技能索引、生成阶段 context_for_plan 正文、
              load_skill 工具全部失效
-- none     ：两者皆无
+- none      ：两者皆无
+- on_demand ：CHART_RAG_MODE=on_demand——首轮生成不检索（省 token），
+             进入 debug 轮次才检索注入（消融 §4.2 结论的工程化）
 
 注意：本套件是实验测量而非回归门禁——cell 内只做结构性断言（流水线完成、
 指标落盘）；类型是否选对、特征是否满足是实验结论，由报告汇总分析。
@@ -75,7 +77,7 @@ _SCENARIOS: dict[str, dict[str, str]] = {
     },
 }
 
-_CONFIG_ORDER = ["full", "no_rag", "no_skill", "none"]
+_CONFIG_ORDER = ["full", "no_rag", "no_skill", "none", "on_demand"]
 _CELLS = [(s, c) for s in _SCENARIOS for c in _CONFIG_ORDER]
 
 # ---------------------------------------------------------------------------
@@ -119,6 +121,10 @@ def _apply_config(monkeypatch: pytest.MonkeyPatch, config: str) -> None:
     """
     if config in ("no_rag", "none"):
         monkeypatch.setattr("RAG.RAG_main.get_default_retriever", lambda: None)
+    if config == "on_demand":
+        monkeypatch.setenv("CHART_RAG_MODE", "on_demand")
+    else:
+        monkeypatch.delenv("CHART_RAG_MODE", raising=False)
     if config in ("no_skill", "none"):
         null = _NullSkillRegistry()
         monkeypatch.setattr("service.skills.get_skill_registry", lambda: null)
