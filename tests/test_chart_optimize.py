@@ -451,7 +451,11 @@ class TestOptimizeChartApiRoutes:
         }
         monkeypatch.setattr(assets, "find_asset_by_chart_id", lambda *_a, **_k: asset)
         submitted = {}
-        # route 用的 _run_optimize_in_executor 是 chart_api 模块级绑定
+        # route 用的 _run_optimize_in_executor 是 chart_api 模块级绑定；
+        # executor 同步打桩，避免真线程池的提交/断言竞态
+        monkeypatch.setattr(chart_api, "get_executor", lambda: type(
+            "_SyncExec", (), {"submit": staticmethod(lambda fn, *a, **k: fn(*a, **k))},
+        )())
         monkeypatch.setattr(
             chart_api, "_run_optimize_in_executor",
             lambda *a, **k: submitted.update(task=a[1], model=a[2]),

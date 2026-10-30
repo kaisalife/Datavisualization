@@ -339,6 +339,16 @@ function _fileCanAdd(name) {
   return FILE_DATA_EXTS.indexOf(_fileExt(name)) >= 0;
 }
 
+// 文本阅读器支持的扩展名（与 Rust 侧 TEXT_VIEW_EXTS 保持一致）
+const FILE_TEXT_VIEW_EXTS = [
+  '.txt', '.md', '.log', '.json', '.yaml', '.yml', '.xml',
+  '.py', '.js', '.ts', '.rs', '.toml', '.ini', '.cfg',
+];
+
+function _canViewText(name) {
+  return FILE_TEXT_VIEW_EXTS.indexOf(_fileExt(name)) >= 0;
+}
+
 function renderFileTree(filter) {
   if (filter !== undefined) state.fileFilter = String(filter || '');
   const container = document.getElementById('fileTree');
@@ -363,19 +373,26 @@ function renderFileTree(filter) {
   let html = '';
   files.forEach(f => {
     const canAdd = _fileCanAdd(f.name);
+    const canView = _canViewText(f.name);
     const checked = state.fileSelectMode && (state.selectedFilePaths || []).indexOf(f.path) >= 0;
     const addLabel = '添加 ' + f.name + ' 到对话';
     const attrs = canAdd
       ? ' data-add-path="' + escAttr(f.path) + '" tabindex="0" role="button" aria-label="' + escAttr(addLabel) + '"'
-      : ' aria-disabled="true"';
+      : (canView
+        ? ' data-view-path="' + escAttr(f.path) + '" tabindex="0" role="button" aria-label="查看 ' + escAttr(f.name) + ' 文本内容"'
+        : ' aria-disabled="true"');
     const checkbox = (state.fileSelectMode && canAdd)
       ? '<input type="checkbox" class="row-checkbox" data-action="toggle" tabindex="-1" aria-label="选择 ' + escAttr(f.name) + '"' + (checked ? ' checked' : '') + '>'
       : '';
-    html += '<div class="file-node' + (checked ? ' selected' : '') + (canAdd ? '' : ' muted') + '"' + attrs + '>' +
+    const viewBtn = canView
+      ? '<span class="add-btn view-btn" data-view-path="' + escAttr(f.path) + '" data-tip="查看文本" role="button" tabindex="-1" aria-label="查看 ' + escAttr(f.name) + ' 文本内容"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg></span>'
+      : '';
+    html += '<div class="file-node' + (checked ? ' selected' : '') + ((canAdd || canView) ? '' : ' muted') + '"' + attrs + '>' +
       checkbox +
       '<span style="width:12px"></span><span class="file-icon">' + _fileIcon(f.name) + '</span>' +
       '<span class="file-name">' + escHtml(f.name) + '</span>' +
       (canAdd && !state.fileSelectMode ? '<span class="add-btn" data-tip="添加到对话" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></span>' : '') +
+      viewBtn +
     '</div>';
   });
   container.innerHTML = html;
@@ -473,11 +490,20 @@ function batchAddSelectedFiles() {
 
 // 文件树同样走事件委托，路径不再拼进内联 onclick
 function _onFileTreeClick(e) {
+  const viewBtn = e.target.closest ? e.target.closest('.view-btn[data-view-path]') : null;
+  if (viewBtn) {
+    openTextFile(viewBtn.getAttribute('data-view-path'));
+    return;
+  }
   const node = e.target.closest ? e.target.closest('.file-node[data-add-path]') : null;
-  if (!node) return;
-  const path = node.getAttribute('data-add-path');
-  if (state.fileSelectMode) _toggleFileSelection(path);
-  else addFileFromExplorer(path);
+  if (node) {
+    const path = node.getAttribute('data-add-path');
+    if (state.fileSelectMode) _toggleFileSelection(path);
+    else addFileFromExplorer(path);
+    return;
+  }
+  const viewNode = e.target.closest ? e.target.closest('.file-node[data-view-path]') : null;
+  if (viewNode) openTextFile(viewNode.getAttribute('data-view-path'));
 }
 
 (function initFileTreeEvents() {
@@ -486,13 +512,41 @@ function _onFileTreeClick(e) {
   container.addEventListener('click', _onFileTreeClick);
   container.addEventListener('keydown', e => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
-    const node = e.target.closest ? e.target.closest('.file-node[data-add-path]') : null;
+    const node = e.target.closest ? e.target.closest('.file-node[data-add-path], .file-node[data-view-path]') : null;
     if (node && e.target === node) {
       e.preventDefault();
       node.click();
     }
   });
 })();
+
+// ===== 文本阅读器（FR-62：工作区文本文件应用内只读查看）=====
+function openTextFile(path) {
+  if (!path) return;
+  document.getElementById('trTitle').textContent = '加载中…';
+  document.getElementById('trBody').textContent = '';
+  document.getElementById('textReaderModal').classList.add('show');
+  sendToRust('readTextFile', { path: path });
+}
+
+function closeTextReader() {
+  document.getElementById('textReaderModal').classList.remove('show');
+}
+
+window.app.showTextFileContent = function (jsonStr) {
+  let d;
+  try { d = JSON.parse(jsonStr); } catch (e) { d = { error: '返回内容解析失败' }; }
+  const title = document.getElementById('trTitle');
+  const body = document.getElementById('trBody');
+  if (d && d.error) {
+    title.textContent = '无法查看';
+    body.textContent = d.error;
+    return;
+  }
+  title.textContent = d.name || '文本查看';
+  title.title = d.path || '';
+  body.textContent = d.content || '（空文件）';
+};
 
 const filterFiles = debounce(function (v) { renderFileTree(v); }, 120);
 

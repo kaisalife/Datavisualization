@@ -19,6 +19,7 @@ from Entity import GenerateChartWithPromptRequest, ErrorResponse, OptimizeChartR
 from api.common import (
     check_api_key, ensure_queue_capacity, get_upload_dir, get_tasks, get_tasks_lock,
     get_executor, prune_tasks, _run_service_main_in_executor, _run_optimize_in_executor,
+    _run_rerun_in_executor,
     monitor_response,
 )
 from api.source_config import parse_json_object, validate_source_configs
@@ -194,6 +195,66 @@ def optimize_chart():
 
         app = current_app._get_current_object()
         get_executor().submit(_run_optimize_in_executor, app, task_id, request_model, conversation_id)
+
+        return jsonify({"task_id": task_id, "status": "pending", "conversation_id": conversation_id}), 202
+
+    except Exception as e:
+        return jsonify(ErrorResponse(detail=f"{type(e).__name__}: {e}").model_dump()), 500
+
+
+@chart_bp.route("/rerun-chart-code", methods=["POST"])
+@monitor_response("chart_api:rerun_code")
+def rerun_chart_code():
+    """编辑代码重渲染：按用户修改后的生成代码重新执行（FR-61，无 LLM）。
+
+    表单字段：
+    - chart_id: 被重渲染的 HTML 文件名
+    - code: 编辑后的完整代码（查看器代码面板的自包含版本）
+    """
+    auth_error = check_api_key()
+    if auth_error:
+        return auth_error
+
+    try:
+        prune_tasks()
+    except Exception as e:
+        logger.warning("task_prune_failed", error=str(e), error_type=type(e).__name__)
+
+    try:
+        chart_id = (request.form.get("chart_id") or "").strip()
+        code = request.form.get("code") or ""
+
+        # chart_id 只允许是文件名（与 /api/chart/<chart_id> 同样的穿越校验）
+        if not chart_id or "/" in chart_id or "\\" in chart_id or ".." in chart_id:
+            return jsonify(ErrorResponse(detail="Invalid chart ID").model_dump()), 400
+        if not code.strip():
+            return jsonify(ErrorResponse(detail="code 不能为空").model_dump()), 400
+
+        # 资产必须真实存在（早失败：没建任务就报错）
+        from service.runtime.chart_assets import find_asset_by_chart_id
+
+        asset = find_asset_by_chart_id(chart_id)
+        if asset is None:
+            return jsonify(ErrorResponse(detail=f"未找到图表资产: {chart_id}").model_dump()), 404
+
+        # --- 提交任务（重渲染无模型，不校验模型配置）---
+        capacity_error = ensure_queue_capacity()
+        if capacity_error:
+            return capacity_error
+        task_id = uuid.uuid4().hex
+        conversation_id = create_conversation(
+            user_prompt=f"[重渲染 {chart_id}] 用户编辑代码后重新执行",
+            viz_mode="rerun",
+            task_id=task_id,
+        )
+        with get_tasks_lock():
+            get_tasks()[task_id] = {
+                "status": "pending", "result": None, "error": None,
+                "raw": None, "created_at": datetime.now().isoformat(),
+            }
+
+        app = current_app._get_current_object()
+        get_executor().submit(_run_rerun_in_executor, app, task_id, chart_id, code, conversation_id)
 
         return jsonify({"task_id": task_id, "status": "pending", "conversation_id": conversation_id}), 202
 

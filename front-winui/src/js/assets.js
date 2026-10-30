@@ -258,12 +258,14 @@ function batchExportAssets() {
 
 function openAssetChart(chartId, title, chartType) {
   if (!chartId) return;
+  const asset = (state.assets || []).find(a => a && a.chart_id === chartId) || {};
   openChartViewer({
     chartId: chartId,
     title: title || chartId,
     chartType: chartType || '图表',
     path: assetChartPath(chartId),
     status: 'success',
+    code: asset.code || '',
   });
 }
 

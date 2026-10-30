@@ -235,9 +235,17 @@ def next_optimize_version(assets: list[dict[str, Any]], origin_chart_id: str) ->
 
 
 def asset_card(item: dict[str, Any]) -> dict[str, Any]:
-    """资产记录 -> 前端卡片字段（只暴露展示/交互所需，不含路径细节）。"""
+    """资产记录 -> 前端卡片字段（展示/交互所需 + 代码全文；不含路径细节）。"""
     title = str(item.get("chart_title") or item.get("plan_name") or "")
     chart_id = str(item.get("chart_id") or "")
+    # 代码全文：查看器代码面板展示与"编辑代码重渲染"都靠它（读不到留空，不阻断卡片）
+    code = ""
+    code_path = str(item.get("code_path") or "")
+    if code_path:
+        try:
+            code = Path(code_path).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            code = ""
     return {
         "chart_id": chart_id,
         "title": title,
@@ -251,6 +259,7 @@ def asset_card(item: dict[str, Any]) -> dict[str, Any]:
         ),
         "optimize_prompt": str(item.get("optimize_prompt") or ""),
         "created_at": str(item.get("created_at") or ""),
+        "code": code,
     }
 
 

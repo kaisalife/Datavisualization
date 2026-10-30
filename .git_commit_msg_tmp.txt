@@ -1,0 +1,10 @@
+开题差距收尾：token 口径补全、代码编辑重执行、文本阅读器
+
+- 自建 LLM 链路（多模态/LLM 表格化/技能润色）token 统一上报 trace_store 并广播 ws，
+  与 query_engine 同口径，单任务 token 汇总不再漏计（AC-14）
+- 新增 /api/rerun-chart-code + rerun_flow：查看器代码面板可编辑并重执行（无 LLM，
+  注入段剥离重注入，新版本资产登记、原图保留，命名 <plan_id>_edit<N>）
+- 资产卡片带 code 全文；文件树文本文件应用内只读查看（readTextFile 桥 + 阅读器弹窗）
+- 清理三个无调用方的数据库桥接 handler；修订过期文档（问题清单/技术资料/行业规划）
+- 新增回归 test_llm_usage_tracking（9）与 test_chart_rerun（10）入核心白名单；
+  免 LLM 全量 775 passed；开题对照体检报告见 docs/开题验收对照体检_2026-10-30.md

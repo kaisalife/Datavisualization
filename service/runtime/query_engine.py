@@ -325,27 +325,13 @@ class QueryEngine:
     def _track_usage(self, response) -> tuple[int, int]:
         """提取**本次调用**的 token 用量，返回 (input_tokens, output_tokens)。
 
-        兼容三种来源：
-        - LangChain AIMessage：``usage_metadata`` 或 ``response_metadata.token_usage``
-        - BaseAgent 返回的 dict：``usage_metadata`` / ``usage``
-        - 都没有：返回 (0, 0)，由调用方用 tiktoken 估算
+        提取逻辑统一在 ``service.monitoring.llm_usage.extract_usage_pair``
+        （自建 LLM 链路上报与这里共用一份实现）；都没有时返回 (0, 0)，
+        由调用方用 tiktoken 估算。
         """
-        if isinstance(response, dict):
-            usage = response.get("usage_metadata") or response.get("usage") or {}
-            return self._usage_pair(usage)
+        from service.monitoring.llm_usage import extract_usage_pair
 
-        meta = getattr(response, "usage_metadata", None) or {}
-        if not meta:
-            meta = getattr(response, "response_metadata", None) or {}
-            meta = meta.get("token_usage") or meta.get("usage") or {}
-        return self._usage_pair(meta)
-
-    @staticmethod
-    def _usage_pair(usage: dict) -> tuple[int, int]:
-        """把 input/output 或 prompt/completion 命名的用量统一成二元组。"""
-        prompt = usage.get("input_tokens", usage.get("prompt_tokens", 0)) or 0
-        completion = usage.get("output_tokens", usage.get("completion_tokens", 0)) or 0
-        return int(prompt), int(completion)
+        return extract_usage_pair(response)
 
     def __len__(self):
         return len(self.messages)

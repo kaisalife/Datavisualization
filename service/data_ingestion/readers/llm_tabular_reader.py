@@ -16,6 +16,7 @@ import pandas as pd
 
 from service.data_ingestion import vision_cache
 from service.data_ingestion.models import RawTable, safe_table_name
+from service.monitoring.llm_usage import track_llm_usage
 from service.observability import get_logger
 from service.runtime.constants import get_llm_text_cache_dir
 from service.runtime.utils import extract_json_from_response
@@ -151,6 +152,7 @@ class LlmTabularReader:
 
         prompt = get_tabularize_prompt().invoke({"text": text})
         resp = llm.invoke(prompt)
+        track_llm_usage(resp, prompt, llm=llm, func_name="llm_tabular")
         content = resp["content"] if isinstance(resp, dict) else getattr(resp, "content", str(resp))
 
         data = parse_tabular_json(content)

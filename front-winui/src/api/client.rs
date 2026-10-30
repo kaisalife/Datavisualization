@@ -175,6 +175,34 @@ impl ApiClient {
         }
     }
 
+    /// 编辑代码重渲染：按用户修改后的生成代码重新执行（无 LLM）。
+    pub async fn rerun_chart_code(&self, chart_id: &str, code: &str) -> Result<GenerateChartResponse> {
+        let url = format!("{}/api/rerun-chart-code", self.base_url);
+
+        let form = reqwest::multipart::Form::new()
+            .text("chart_id", chart_id.to_string())
+            .text("code", code.to_string());
+
+        let resp = self
+            .client
+            .post(&url)
+            .header("X-API-Key", &self.api_key)
+            .multipart(form)
+            .send()
+            .await
+            .context("网络请求失败（后端是否已启动？）")?;
+
+        let status = resp.status();
+        let body = resp.text().await.unwrap_or_default();
+
+        if status == StatusCode::ACCEPTED || status == StatusCode::OK {
+            serde_json::from_str::<GenerateChartResponse>(&body)
+                .context(format!("解析响应失败: {}", body))
+        } else {
+            anyhow::bail!(format_http_error(status, &body))
+        }
+    }
+
     /// 单图二次优化：对已生成的图表按新指令重渲染（不重跑数据接入与规划）。
     pub async fn optimize_chart(
         &self,

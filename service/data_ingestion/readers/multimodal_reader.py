@@ -24,6 +24,7 @@ from service.data_ingestion.readers.table_payload import (
     is_explicit_empty_table,
     parse_table_response,
 )
+from service.monitoring.llm_usage import track_llm_usage
 from service.observability import get_logger
 from service.runtime.utils import get_env_int, get_llm_extra_headers
 
@@ -329,6 +330,8 @@ def _retry_for_parseable_table(llm, messages: list, previous_text: str) -> str:
         HumanMessage(content=_REPAIR_PROMPT),
     ]
     resp = llm.invoke(retry_messages)
+    track_llm_usage(resp, retry_messages, llm=llm,
+                    func_name="multimodal_tabularize_repair")
     return _vision_response_text(resp)
 
 
@@ -536,7 +539,9 @@ def extract_tables_from_image(
     messages = build_multimodal_tabularize_messages(
         image_url, hint=hint, multi_table=multi_table
     )
-    text = _vision_response_text(llm.invoke(messages))
+    resp = llm.invoke(messages)
+    track_llm_usage(resp, messages, llm=llm, func_name="multimodal_tabularize")
+    text = _vision_response_text(resp)
 
     items = _parse_tables_payload(text)
     # 模型输出成 Markdown/HTML/夹带解释时值得再问一次；明确空表说明模型认为没有数据

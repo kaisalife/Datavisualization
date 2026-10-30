@@ -316,6 +316,14 @@ impl MainModel {
         ));
     }
 
+    /// 文本阅读器（传入 JSON 字符串：path/name/content 或 error，由 JS 侧解析）
+    pub(crate) fn js_show_text_file(&mut self, json: &str) {
+        self.js(&format!(
+            "window.app.showTextFileContent('{}')",
+            Self::js_escape(json)
+        ));
+    }
+
     /// 更新模型配置列表（切换启用后刷新 UI，不碰其他 input）
     pub(crate) fn js_set_model_configs(&mut self, configs: &[api::types::ModelConfig]) {
         let json_arr: Vec<serde_json::Value> = configs

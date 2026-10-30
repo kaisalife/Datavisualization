@@ -1,0 +1,73 @@
+本科毕业论文（设计）开题报告
+毕业论文（设计）题目	基于LangChain的数据可视化智能体的设计与实现
+选题类型	应用型	课题来源	非立项
+学  院	信息工程学院	专  业	计算机科学与技术
+导  师	潘勇浩	职  称	副教授
+姓  名	唐源泉	年  级	2023级	学  号	202308361
+1 立题依据
+1.1 研究背景
+随着人工智能技术的飞速进步，人工智能与可视化的融合研究已成为当前备受瞩目的研究热点，为解决人工智能和大数据分析领域的多项核心难题提供了富有启发性的理论、方法和技术[1]。可视化与可视分析技术将数据转化为直观的图形表达，结合交互手段大幅提升人们对数据的理解与认知效率[2]，而人工智能驱动的可视化（AI for VIS）更是成为领域发展核心方向，通过智能算法自动识别数据关键信息并生成可视化结果，打破了传统可视化对专业操作能力的硬性依赖[3]。
+大数据时代，用户对数据可视化的需求愈发多元化、轻量化，传统可视化工具需用户将分析意图转化为编程指令或图形化界面操作，学习成本高、交互效率低[4]。自然语言接口（NLI）作为用户与可视化系统的核心互动桥梁，能够让用户以自然的语言形式表达查询需求，系统直接输出对应的可视化结果[5]，成为解决上述痛点的关键技术。大语言模型（LLM）的快速发展为自然语言接口的优化升级提供了技术支撑，而 LangChain 作为 LLM 应用编排框架，可实现大语言模型、数据检索、工具调用的高效协同，为构建智能化、流程化的数据可视化系统提供了全新的技术路径[6]，基于 LangChain 开发数据可视化智能体，成为人工智能与可视化融合应用的重要研究方向。
+1.2 研究进展
+   数据可视化自然语言接口（DV-NLI）的研究已成为可视化领域的核心发展方向，历经符号化 NLP 方法、深度学习模型方法到大语言模型方法的演进，技术体系不断完善[5]。早期符号化 NLP 方法如 DataTone[7]通过语义解析和启发式规则实现自然语言查询到可视化的映射，重点解决了查询中的歧义管理问题；NL4DV[8] 作为开源工具包，实现了自然语言查询到标准化可视化分析规范的转化，为各类可视化系统的接口开发提供了可复用的技术基础。 随着大语言模型的兴起，基于 LLM 的 DV-NLI 研究成为主流，Chat2VIS[9]首次提出端到端的自然语言到可视化解决方案，利用 GPT-3、Codex等模型实现自由形式自然语言到可视化代码的生成，能够精准理解模糊、格式错误的用户查询，大幅提升了接口的鲁棒性[10]；VOICE[11]则实现了大语言模型会话功能与交互式探索性可视化的结合，支持语音、文本多模态交互，让用户可通过自然语言完全控制可视化过程。同时，为解决大语言模型在多轮交互中的上下文遗忘问题，C5[12]系统通过优化会话上下文连续性，提升了可视化交互的流畅性，为智能体的多轮对话设计提供了参考。 在技术框架与落地应用方面，检索增强生成（RAG）技术与可视化的融合成为研究重点，RGVisNet[13]通过检索 + 生成的混合框架，先从资源库中检索相关可视化方案再结合用户需求修订，显著提升了可视化生成的准确性，这一思路与 LangChain 的核心设计理念高度契合。FlowSense[14]则将自然语言接口与数据流系统深度融合，实现了可视化数据探索的流程化、自动化，进一步拓展了早期符号化方法的落地场景。而 NVAGENT[15]则创新性地采用多智能体协作工作流，实现了自然语言到可视化的全流程自动化，为可视化智能体的多模块协同开发提供了全新思路。目前，基于 LLM 的可视化已有初步进展,但现有研究多聚焦于模型本身的优化，针对 LLM 应用编排、多模块协同的可视化智能体开发研究仍有待完善，基于 LangChain 实现数据预览、图表规划、图表生成的全流程智能化协同，成为领域内的重要研究缺口[4]。
+1.3 研究目的与意义
+1.3.1 研究目的
+研究问题定义：如何搭建一个从用户提示词输入到基于多模态数据的图表生成的智能体系统。总的是要解决传统可视化的两大痛点：一是可视化编程有一定门槛，二是遇到特定问题要重新设计可视化流程的问题。在这个总体目标系统中，要实现数据可视化的三大基本流程，从数据清洗到数据分析最后到数据可视化。
+1.3.2 研究意义
+（1）理论意义：本研究将 LangChain 框架与数据可视化自然语言接口深度融合，丰富了人工智能驱动的可视化（AI for VIS）领域的技术体系，为 LLM 在可视化领域的工程化落地提供了可复用的架构设计与实现方案；同时，通过将 RAG 向量检索技术应用于图表代码生成，验证了检索增强技术对提升大语言模型可视化生成准确性的有效性，为后续 DV-NLI 的优化研究提供了新的思路。
+（2）实践意义：应用开发实际价值：本应用适应多种实际应用场景，能够简化便利各种实际可视化需求场景，简化重复劳动，提高生产效率。本研究开发的基于 LangChain 的数据可视化智能体，支持用户以自然语言表达数据可视化需求，无需掌握编程或专业可视化工具操作，大幅降低了数据可视化的学习成本，让普通用户也能高效完成数据分析与可视化；系统支持 CSV、Excel、数据库、代码文档等多格式数据处理和折线图、柱状图、饼图等多类型图表生成，可应用于日常办公、数据分析、教学科研等多种场景，具备较强的实际应用价值；同时，系统拟采用模块化、分层化设计，各功能模块可独立扩展、升级，为后续可视化智能体的功能迭代提供了灵活的技术基础。
+
+2 研究的主要内容与预期目标    
+2.1 研究主要内容
+本研究以 LangChain为 LLM 编排框架，围绕数据可视化智能体的全流程开发展开，核心研究内容包括以下5个方面:
+（1）系统分层架构设计:构建中心 Agent + Skill的分层架构，设计中心 Agent 的任务调度与协同逻辑，实现各 Skill 模块的标准化调用与工作流管控，确保系统各模块高效协同运行[14]。
+（2）核心 Skill 模块开发:开发三大核心功能模块，包括 DataPreviewSkill（数据预览）、ChartPlanSkill（图表计划）、ChartGenerateSkill（图表生成）。这三大模块的第一个模块专注于数据清洗过程，第二个专注于数据分析，最后一个专注于可视化。基于多模态数据的输入，数据清洗要有对应多模态数据的多种解决方案。
+（3）RAG 向量检索模块集成：基于 Qwen Embedding 0.6B和 Chroma 向量数据库构建本地知识库，收录各类可视化代码示例，通过 RAG 技术实现用户需求与知识库示例的语义检索，为大语言模型生成图表代码提供参考，提升代码生成的准确性与合理性[13]。
+（4）自然语言交互与 LLM 适配优化：基于 ChatPromptTemplate 设计标准化提示词模板，适配 DeepSeek、GLM 等 OpenAI 兼容的大语言模型，优化自然语言查询的解析逻辑，确保系统能精准理解用户的可视化需求，实现自然语言到可视化任务的精准映射[8]。
+（5）借鉴学习传统智能可视化流程如NL4DV[8] 、基于大语言模型的新式智能可视化流程如VOICE[11] 、C5[12] ,研究如何结合过往优秀经验来提升基于LangChain的智能可视化系统的综合质量水平。
+同时，研究还将包括系统的功能测试、性能优化与用户体验提升，解决数据结构识别偏差、图表类型匹配不合理、代码生成报错等问题，确保系统的稳定性与实用性。
+2.2 预期目标
+   本研究完成后，将实现一款功能完善、性能稳定的基于 LangChain 的数据可视化智能体，具体预期目标如下：
+（1）功能目标：支持 CSV、Excel、数据库、代码文档等常见数据格式的读取与预处理，能智能识别上述数据的数据结构并进行数据清洗、数据分析；支持用户以自然语言表达可视化需求，系统能精准解析需求并匹配合适的图表类型，支持折线图、柱状图、饼图、散点图等多种常见图表生成；生成的图表为交互式 HTML 格式，支持图表放大、数据悬停查看等基础交互功能，图表结果可自动保存到指定目录，按数据文件名分类管理；实现 RAG 向量检索功能，提升知识检索能力，有效降低大语言模型图表代码生成的错误率，尽量让代码生成成功率≥90%。
+（2）技术目标：构建标准化的中心 Agent + Skill分层架构，实现各模块的解耦与独立调用，支持后续功能模块的灵活扩展；完成 LangChain 与大语言模型、Pandas、Pyecharts、Chroma 等工具的无缝集成，形成一套可复用的 LLM 可视化应用开发技术栈；实现系统日志的全流程记录，支持执行过程追溯与调试，系统响应时间≤120s（单份token消耗≤0.3M token）。
+（3）应用目标：开发的智能体为轻量化桌面应用，操作简单、交互友好，普通用户无需专业技术背景即可快速上手；系统可适配 Windows 10/11 操作系统，运行稳定、兼容性强，可应用于日常办公、学生作业、小型科研项目等多种场景的数据分析与可视化。
+
+3 设计实现方案
+3.1 系统总体设计
+    前端基于WinUI开发。
+本系统基于 LangChain 框架，通过链式调用方式串联各模块：首先接收用户输入，将其传入提示词模板，与系统角色、历史信息等结合生成结构化提示词，随后由智能体根据提示词及可用工具进行决策与规划，再将最终提示词调用大模型生成原始输出，在此过程中上下文记忆模块负责在调用前后读写对话历史以确保多轮连贯性，最后对模型输出进行后处理并返回自然语言聊天消息，形成从输入到输出的完整智能体链路。LangChain系统的基本架构如图 1 所示:
+
+
+图1 LangChain系统基本架构图
+
+后端AI 数据可视化系统采用中心 Agent + Skill 的分层架构。系统通过中心 Agent 协调整个工作流程，Agent依次调用 DataPreviewSkill（数据预览）、ChartPlanSkill（图表计划）和 ChartGenerateSkill（图表生成）三个核心 Skill来生成函数调用以获取有用信息，生成消息结合Skill给本身提供信息，最终函数调用MCP服务的Code工具生成结果可视化图表并返回前端。全系统流程如图2所示:
+
+
+图2 数据可视化工作流流程图
+
+3.2 技术路线
+拟采用的开发环境与工具：该项目研究在 Windows 10/11 操作系统上运行的软件开发，前端开发工具使用 Visual Studio Code 。本系统后端采用 Python 作为主要开发语言，基于 LangChain 框架实现 LLM 应用开发。系统使用 OpenAI 兼容的 API 接口接入大语言模型（如 DeepSeek、GLM 等），通过 LangChain的ChatPromptTemplate 管理提示词模板。上下文管理Memory模块方面借鉴学习Claude Code的三层记忆模型，短期记忆采用消息队列，中期记忆采用结构化总结策略与压缩上下文技术，长久记忆采用文件存储。数据处理方面，使用多种方式如Pandas 进行数据读取和预处理，支持 CSV、Excel 等多种数据格式。图表生成采用 Pyecharts 可视化库，支持折线图、柱状图、饼图等多种图表类型。系统通过 RAG 技术从本地知识库中检索相关的图表代码示例，为 LLM 提供参考，提高代码生成的准确性。向量检索系统使用 Qwen Embedding 0.6B生成向量，Chroma 作为向量数据库，实现本地文档的语义检索功能。日志系统使用 Python 标准库 logging 模块，所有执行过程和提示词都通过 Python logging 模块记录到日志文件中，便于调试和追溯。版本控制使用 Git。项目依赖管理使用 pip，通过 requirements.txt 管理项目依赖包。拓展技术路线：借鉴学习传统智能可视化流程如NL4DV[8] 和基于大语言模型的新式智能可视化流程如VOICE[11] 、C5[12] 。
+
+4 研究进度安排
+（1）2026.01-2026.02：查阅相关文献和技术文档，学习 LangChain、WinUI、RAG等相关技术，明确需求与技术要求，制作快速原型来得出对框架和模型能力的评估，验证选题的技术可行性。
+（2）2026.03-2026.04：撰写开题报告，并准备开题报告答辩。完成系统架构设计和核心模块规划。
+（3）2026.04-2026.8：先设计实现多类型数据源输入的接口服务。基于接口服务和快速原型基础来开发完善Skill 模块，丰富RAG知识库，并尝试利用已有研究经验来进行智能优化，从而实现完整的后端逻辑功能。最后完成后端功能的性能、智能水平、工作能力，安全性等方面的全方位测试与评估。
+（4）2026.09-2026.10：总体上实现交互友好的前端开发。基于WinUI实现用户选择打开工作文件夹至工作区以及工作区文件夹的文件管理器。在工作区实现自然语言输入的输入框，模型设置组件，代码编辑器，文本阅读器，HTML图表预览展示界面等。最后全方位测试应用功能，得出相关评估数据与体验报告。
+（5）2026.11-2027.04：基于软件测试结果撰写毕业论文并准备毕业论文答辩。
+
+参考文献
+[1]高帅，奚雪峰，郑倩，等.面向数据可视化的自然语言接口研究综述[J].计算机工程与应用,2024,第60卷(15): 24-41
+[2]骆昱宇，秦雪迪，谢宇鹏，等.智能数据可视分析技术综述 [J]. 软件学报，2024, 35 (1):356-404.
+[3]夏佳志，李杰，陈思明，等.可视化与人工智能交叉研究综述 [J]. 中国科学：信息科学，2021, 51 (11):1777-1801.
+[4]陶钧，张宇，陈晴，等.智能可视化与可视分析 [J]. 中国图象图形学报，2023, 28 (6):1909-1926.
+[5]SHEN L, SHEN E, LUO Y, et al. Towards natural language interfaces for data visualization: a survey [J]. IEEE Transactions on Visualization and Computer Graphics, 2023, 29 (6):3121-3144.
+[6]MADDIGAN P, SUSNJAK T. Chat2VIS: fine-tuning data visualisations using multilingual natural language text and pretrained large language models [J]. arXiv:2303.14292, 2023.
+[7]GAO T, DONTCHEVA M, ADAR E, et al. DataTone: managing ambiguity in natural language interfaces for data visualization [C]//Proceedings of the 28th Annual ACM Symposium on User Interface Software & Technology, 2015:489-500.
+[8]NARECHANIA A, SRINIVASAN A, STASKO J. NL4DV: a toolkit for generating analytic specifications for data visualization from natural language queries [J]. IEEE Transactions on Visualization and Computer Graphics, 2021, 27 (2):369-379.
+[9]MADDIGAN P, SUSNJAK T. Chat2VIS: generating data visualisations via natural language using ChatGPT, codex and GPT-3 large language models [J]. arXiv:2302.02094, 2023.
+[10]WANG Y, HOU Z, SHEN L, et al. Towards natural language-based visualization authoring [J]. IEEE Transactions on Visualization and Computer Graphics, 2023, 29 (1):1222-1232.
+[11]JIA D, IRGER A, BESANCON L, et al. VOICE: visual oracle for interaction, conversation, and explanation [J]. arXiv:2304.04083, 2023.
+[12]LIANG P, YE D, ZHU Z, et al. C5: toward better conversation comprehension and contextual continuity for ChatGPT [J]. arXiv:2308.05567, 2023.
+[13]SONG Y, ZHAO X, WONG R C W, et al. RGVisNet: a hybrid retrieval-generation neural framework towards automatic data visualization generation [C]//Proceedings of the 28th ACM SIGKDD Conference on Knowledge Discovery and Data Mining, 2022:1646-1655.
+[14]YU B, SILVA C T. FlowSense: a natural language interface for visual data exploration within a dataflow system [J]. IEEE Transactions on Visualization and Computer Graphics, 2020, 26 (1):1-11.
+[15]ZHANG H, CHEN D. NVAGENT: Automated Data Visualization from Natural Language via Collaborative Agent Workflow[C]//Proceedings of the 63rd Annual Meeting of the Association for Computational Linguistics (ACL), 2025: 14523-14535.

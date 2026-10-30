@@ -18,6 +18,7 @@ import re
 from langchain_core.prompts import ChatPromptTemplate
 
 from service.observability import get_logger
+from service.monitoring.llm_usage import track_llm_usage
 from service.runtime.utils import get_env_int, get_llm_extra_headers
 from service.skills.user_skills import (
     SkillValidationError,
@@ -241,6 +242,7 @@ def polish_skill_sync(chat, raw_prompt: str, name_hint: str = "") -> dict:
         "name": name_hint or "（未指定，请你生成一个合适的 slug）",
     })
     response = chat.invoke(prompt)
+    track_llm_usage(response, prompt, llm=chat, func_name="skill_polish")
     content = getattr(response, "content", None)
     if content is None and isinstance(response, dict):
         content = response.get("content")

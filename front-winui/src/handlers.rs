@@ -8,6 +8,15 @@ use crate::runtime::tokio_handle;
 use crate::helpers::{format_conversation_detail, connect_websocket_blocking, filename_from_path, opt_string};
 use crate::{Error, MainModel};
 
+/// 文本阅读器支持的扩展名（与前端 _canViewText 保持一致）
+const TEXT_VIEW_EXTS: &[&str] = &[
+    "txt", "md", "log", "json", "yaml", "yml", "xml",
+    "py", "js", "ts", "rs", "toml", "ini", "cfg",
+];
+
+/// 文本阅读器单次最多读取的字节数
+const TEXT_VIEW_MAX_BYTES: usize = 1024 * 1024;
+
 impl MainModel {
     /// 桥接消息分发
     pub(crate) async fn handle_bridge_action(
@@ -19,6 +28,8 @@ impl MainModel {
         match msg.action.as_str() {
             "sendPrompt" => self.handle_send_prompt(msg.data, sender),
             "optimizeChart" => self.handle_optimize_chart(msg.data, sender),
+            "rerunChartCode" => self.handle_rerun_chart_code(msg.data, sender),
+            "readTextFile" => self.handle_read_text_file(msg.data),
             "listConversationAssets" => self.handle_list_conversation_assets(msg.data, sender),
             "cancelTask" => self.handle_cancel_task(sender),
             "newChat" => self.handle_new_chat(),
@@ -37,9 +48,6 @@ impl MainModel {
             "syncModelConfigs" => self.handle_sync_model_configs(msg.data),
             "toggleSettings" => self.handle_toggle_settings(),
             "saveSettings" => self.handle_save_settings(msg.data),
-            "addDbConfig" => self.handle_add_db_config(msg.data),
-            "updateDbConfig" => self.handle_update_db_config(msg.data),
-            "deleteDbConfig" => self.handle_delete_db_config(msg.data),
             "syncDbConfigs" => self.handle_sync_db_configs(msg.data),
             "testDbConfig" => self.handle_test_db_config(msg.data, sender),
             "switchMode" => self.handle_switch_mode(msg.data),
@@ -422,6 +430,125 @@ impl MainModel {
                 }
             });
         });
+        Ok(true)
+    }
+
+    /// 编辑代码重渲染：按用户修改后的生成代码重新执行（无 LLM，不重跑规划）。
+    fn handle_rerun_chart_code(
+        &mut self,
+        data: serde_json::Value,
+        sender: &ComponentSender<MainModel>,
+    ) -> std::result::Result<bool, Error> {
+        if self.is_generating {
+            return Ok(false);
+        }
+        let chart_id = data
+            .get("chartId")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+        let code = data
+            .get("code")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+
+        if chart_id.is_empty() {
+            self.js_add_message("assistant", "缺少图表 ID，无法重渲染。");
+            return Ok(true);
+        }
+        if code.trim().is_empty() {
+            self.js_add_message("assistant", "编辑后的代码为空，请先在代码面板修改。");
+            return Ok(true);
+        }
+
+        self.js_start_task_message(&format!(
+            "正在按编辑后的代码重渲染 {}（不调用模型，原图保留）。",
+            chart_id
+        ));
+        self.is_generating = true;
+        self.js_set_generating(true);
+        self.js_set_status("重渲染中...");
+
+        let client = self.client.clone();
+        let sender = sender.clone();
+
+        std::thread::spawn(move || {
+            let handle = tokio_handle();
+            handle.block_on(async move {
+                match client.rerun_chart_code(&chart_id, &code).await {
+                    Ok(resp) => {
+                        let task_id = resp.task_id.clone();
+                        sender.post(MainMessage::AppendLog(format!(
+                            "重渲染任务已提交: {}",
+                            task_id
+                        )));
+                        sender.post(MainMessage::TaskStarted(task_id.clone()));
+                        Self::watch_task_flow(
+                            &client,
+                            &sender,
+                            &task_id,
+                            resp.conversation_id.clone(),
+                        )
+                        .await;
+                    }
+                    Err(e) => {
+                        sender.post(MainMessage::TaskFailed(format!("提交失败: {}", e)));
+                    }
+                }
+            });
+        });
+        Ok(true)
+    }
+
+    /// 读取工作区文本文件内容（文本阅读器，FR-62），结果经 JS 回调展示。
+    fn handle_read_text_file(
+        &mut self,
+        data: serde_json::Value,
+    ) -> std::result::Result<bool, Error> {
+        let path = data
+            .get("path")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+        let payload = if path.is_empty() {
+            serde_json::json!({ "error": "缺少文件路径" })
+        } else {
+            let p = std::path::Path::new(&path);
+            let ext_ok = p
+                .extension()
+                .and_then(|e| e.to_str())
+                .map(|e| TEXT_VIEW_EXTS.contains(&e.to_ascii_lowercase().as_str()))
+                .unwrap_or(false);
+            if !ext_ok {
+                serde_json::json!({ "error": "该文件类型不支持文本查看" })
+            } else if !p.is_file() {
+                serde_json::json!({ "error": "文件不存在或已被移动" })
+            } else {
+                match std::fs::read(p) {
+                    Ok(bytes) => {
+                        let truncated = bytes.len() > TEXT_VIEW_MAX_BYTES;
+                        let view = if truncated {
+                            &bytes[..TEXT_VIEW_MAX_BYTES]
+                        } else {
+                            &bytes[..]
+                        };
+                        let mut content = String::from_utf8_lossy(view).to_string();
+                        if truncated {
+                            content.push_str("\n\n… 文件较大，仅显示前 1MB");
+                        }
+                        let name = p
+                            .file_name()
+                            .and_then(|n| n.to_str())
+                            .unwrap_or("文件")
+                            .to_string();
+                        serde_json::json!({ "path": path, "name": name, "content": content })
+                    }
+                    Err(e) => serde_json::json!({ "error": format!("读取失败: {}", e) }),
+                }
+            }
+        };
+        self.js_show_text_file(&payload.to_string());
         Ok(true)
     }
 
@@ -1930,167 +2057,6 @@ impl MainModel {
                 Err(e) => {
                     self.js_show_toast(&format!("保存失败: {}", e), "error");
                 }
-            }
-        }
-        Ok(true)
-    }
-
-    /// 添加数据库配置
-    fn handle_add_db_config(&mut self, data: serde_json::Value) -> std::result::Result<bool, Error> {
-        let name = data
-            .get("name")
-            .and_then(|v| v.as_str())
-            .unwrap_or("")
-            .to_string();
-        if name.trim().is_empty() {
-            self.js_show_toast("请输入配置名称", "error");
-            return Ok(true);
-        }
-        let config = api::types::DbConfig {
-            id: format!("db_{}", chrono::Local::now().timestamp_millis()),
-            name,
-            db_type: data
-                .get("dbType")
-                .and_then(|v| v.as_str())
-                .unwrap_or("MySQL")
-                .to_string(),
-            host: data
-                .get("host")
-                .and_then(|v| v.as_str())
-                .unwrap_or("localhost")
-                .to_string(),
-            port: data
-                .get("port")
-                .and_then(|v| v.as_str())
-                .unwrap_or("3306")
-                .to_string(),
-            user: data
-                .get("user")
-                .and_then(|v| v.as_str())
-                .unwrap_or("root")
-                .to_string(),
-            password: data
-                .get("password")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string(),
-            database: data
-                .get("database")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string(),
-            tables: data
-                .get("tables")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string(),
-            query: data
-                .get("query")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string(),
-        };
-        self.settings.db_configs.push(config);
-        match self.settings.save() {
-            Ok(()) => {
-                let configs = self.settings.db_configs.clone();
-                self.js_set_db_configs(&configs);
-                self.js_show_toast("数据库配置已添加", "success");
-            }
-            Err(e) => self.js_show_toast(&format!("数据库配置保存失败: {}", e), "error"),
-        }
-        Ok(true)
-    }
-
-    /// 更新数据库配置
-    fn handle_update_db_config(
-        &mut self,
-        data: serde_json::Value,
-    ) -> std::result::Result<bool, Error> {
-        let index = data.get("index").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
-        if index >= self.settings.db_configs.len() {
-            self.js_show_toast("无效的配置索引", "error");
-            return Ok(true);
-        }
-        let name = data
-            .get("name")
-            .and_then(|v| v.as_str())
-            .unwrap_or("")
-            .to_string();
-        if name.trim().is_empty() {
-            self.js_show_toast("请输入配置名称", "error");
-            return Ok(true);
-        }
-        let config = &mut self.settings.db_configs[index];
-        config.name = name;
-        config.db_type = data
-            .get("dbType")
-            .and_then(|v| v.as_str())
-            .unwrap_or("MySQL")
-            .to_string();
-        config.host = data
-            .get("host")
-            .and_then(|v| v.as_str())
-            .unwrap_or("localhost")
-            .to_string();
-        config.port = data
-            .get("port")
-            .and_then(|v| v.as_str())
-            .unwrap_or("3306")
-            .to_string();
-        config.user = data
-            .get("user")
-            .and_then(|v| v.as_str())
-            .unwrap_or("root")
-            .to_string();
-        config.password = data
-            .get("password")
-            .and_then(|v| v.as_str())
-            .unwrap_or("")
-            .to_string();
-        config.database = data
-            .get("database")
-            .and_then(|v| v.as_str())
-            .unwrap_or("")
-            .to_string();
-        config.tables = data
-            .get("tables")
-            .and_then(|v| v.as_str())
-            .unwrap_or("")
-            .to_string();
-        config.query = data
-            .get("query")
-            .and_then(|v| v.as_str())
-            .unwrap_or("")
-            .to_string();
-        self.clear_missing_selected_db();
-        match self.settings.save() {
-            Ok(()) => {
-                let configs = self.settings.db_configs.clone();
-                self.js_set_db_configs(&configs);
-                self.js_show_toast("数据库配置已更新", "success");
-            }
-            Err(e) => self.js_show_toast(&format!("数据库配置保存失败: {}", e), "error"),
-        }
-        Ok(true)
-    }
-
-    /// 删除数据库配置
-    fn handle_delete_db_config(
-        &mut self,
-        data: serde_json::Value,
-    ) -> std::result::Result<bool, Error> {
-        let index = data.get("index").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
-        if index < self.settings.db_configs.len() {
-            self.settings.db_configs.remove(index);
-            self.clear_missing_selected_db();
-            match self.settings.save() {
-                Ok(()) => {
-                    let configs = self.settings.db_configs.clone();
-                    self.js_set_db_configs(&configs);
-                    self.js_show_toast("数据库配置已删除", "success");
-                }
-                Err(e) => self.js_show_toast(&format!("数据库配置保存失败: {}", e), "error"),
             }
         }
         Ok(true)

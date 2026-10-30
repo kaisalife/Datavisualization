@@ -184,9 +184,29 @@
           <div class="cv-desc" id="cvDesc"></div>
         </div>
         <div class="cv-panel" id="cvPanel-logs" style="font-family:var(--font-mono);font-size:12px;line-height:1.6"><div id="cvLogs" style="color:var(--text-secondary)">暂无日志</div></div>
-        <div class="cv-panel" id="cvPanel-code" style="font-family:var(--font-mono);font-size:12px;line-height:1.6;white-space:pre-wrap;color:var(--text-primary)"><div id="cvCode">暂无代码</div></div>
+        <div class="cv-panel" id="cvPanel-code">
+          <div class="cv-code-toolbar">
+            <button type="button" class="cv-code-btn" id="cvCodeEditBtn" onclick="editChartCode()">编辑代码</button>
+            <button type="button" class="cv-code-btn cv-code-btn-primary" id="cvCodeRerunBtn" style="display:none" onclick="rerunChartCode()">重新执行</button>
+            <button type="button" class="cv-code-btn" id="cvCodeCancelBtn" style="display:none" onclick="cancelChartCodeEdit()">取消编辑</button>
+            <span class="cv-code-hint" id="cvCodeHint">编辑后重新执行会生成新图表，原图保留</span>
+          </div>
+          <div id="cvCode" style="font-family:var(--font-mono);font-size:12px;line-height:1.6;white-space:pre-wrap;color:var(--text-primary)">暂无代码</div>
+          <textarea id="cvCodeEdit" spellcheck="false"
+            style="display:none;width:100%;min-height:320px;height:46vh;resize:vertical;box-sizing:border-box;font-family:var(--font-mono);font-size:12px;line-height:1.6;color:var(--text-primary);background:var(--bg-secondary,#f6f7f9);border:1px solid var(--border,#d9dce1);border-radius:6px;padding:8px"></textarea>
+        </div>
       </div>
     </div>
+  </div>
+</div>
+
+<div class="text-reader-modal" id="textReaderModal" onclick="if(event.target===this)closeTextReader()" role="dialog" aria-modal="true" aria-label="文本阅读器">
+  <div class="text-reader-inner">
+    <div class="text-reader-header">
+      <span class="text-reader-title" id="trTitle">文本查看</span>
+      <button type="button" class="modal-close" onclick="closeTextReader()" aria-label="关闭文本阅读器">×</button>
+    </div>
+    <pre class="text-reader-body" id="trBody"></pre>
   </div>
 </div>
 

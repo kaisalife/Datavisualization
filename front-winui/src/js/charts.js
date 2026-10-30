@@ -333,6 +333,7 @@ function openChartViewer(item) {
     logsEl.textContent = '暂无日志';
   }
   document.getElementById('cvCode').textContent = item.code || '暂无代码';
+  resetChartCodeEdit();
   document.getElementById('chartViewer').classList.add('show');
 }
 
@@ -340,6 +341,53 @@ function closeChartViewer() {
   document.getElementById('chartViewer').classList.remove('show');
   document.getElementById('cvIframe').src = '';
   state.viewerChart = null;
+}
+
+// ===== 代码面板编辑 + 重执行（FR-61：允许用户编辑代码并重新执行，原图保留）=====
+function resetChartCodeEdit() {
+  const edit = document.getElementById('cvCodeEdit');
+  if (edit) edit.value = '';
+  document.getElementById('cvCode').style.display = '';
+  document.getElementById('cvCodeEditBtn').style.display = '';
+  document.getElementById('cvCodeRerunBtn').style.display = 'none';
+  document.getElementById('cvCodeCancelBtn').style.display = 'none';
+}
+
+function editChartCode() {
+  const item = state.viewerChart;
+  const code = item ? (item.code || '') : '';
+  if (!code.trim()) {
+    window.app.showToast('这张图没有可编辑的代码', 'info');
+    return;
+  }
+  document.getElementById('cvCodeEdit').value = code;
+  document.getElementById('cvCode').style.display = 'none';
+  document.getElementById('cvCodeEditBtn').style.display = 'none';
+  document.getElementById('cvCodeRerunBtn').style.display = '';
+  document.getElementById('cvCodeCancelBtn').style.display = '';
+}
+
+function cancelChartCodeEdit() {
+  document.getElementById('cvCode').style.display = '';
+  document.getElementById('cvCodeEditBtn').style.display = '';
+  document.getElementById('cvCodeRerunBtn').style.display = 'none';
+  document.getElementById('cvCodeCancelBtn').style.display = 'none';
+}
+
+function rerunChartCode() {
+  const item = state.viewerChart;
+  const code = document.getElementById('cvCodeEdit').value;
+  if (!item || !item.chartId) {
+    window.app.showToast('这张图缺少图表 ID，无法重渲染', 'info');
+    return;
+  }
+  if (!code.trim()) {
+    window.app.showToast('编辑后的代码为空', 'info');
+    return;
+  }
+  closeChartViewer();
+  sendToRust('rerunChartCode', { chartId: item.chartId, code: code });
+  window.app.showToast('重渲染任务已提交，原图保留', 'success');
 }
 
 // 查看器里的「优化」入口：关掉查看器后把当前图表设为优化目标，只跑优化 agent
