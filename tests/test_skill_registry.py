@@ -320,6 +320,7 @@ def test_multiline_user_keywords_are_parsed_as_list():
         "temporal-heatmap",
         "retail-promotion",
         "hr-compensation",
+        "energy-load-profile",
         "funnel-conversion",
     ):
         keywords = registry.get(name).metadata.get("user_keywords")

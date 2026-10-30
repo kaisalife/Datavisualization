@@ -1,4 +1,4 @@
-"""行业场景端到端回归（真实模型）——P0 五个行业技能 + P1 零售促销 / 薪酬分布。
+"""行业场景端到端回归（真实模型）——P0 五个行业技能 + P1 零售促销 / 薪酬分布 / 日负荷。
 
 默认测试集排除 needs_llm；显式运行：
 
@@ -16,7 +16,8 @@
 - 时段热力：7×12 矩阵、周六 10 时空 bucket 不补 0、visualMap 存在；
 - 转化漏斗：5 环节业务顺序、原始人数、`sort_="none"`、`max_` 不小于 120000；
 - 零售促销：Line/Area + markArea 两段促销窗口，区间字符串与 x 轴类目逐字对齐；
-- 薪酬分布：Boxplot + 120 个观测散点，散点类目与箱线图一致，保留 60,000 等离群值。
+- 薪酬分布：Boxplot + 120 个观测散点，散点类目与箱线图一致，保留 60,000 等离群值；
+- 日负荷：7 条日曲线 ×24 小时，峰谷 markArea 与 x 轴类目对齐，缺失小时不补 0。
 """
 from __future__ import annotations
 
@@ -682,3 +683,81 @@ async def test_hr_compensation_end_to_end(real_agent, tmp_path: Path):
     scatter_axis = _opts_dict(x_axes[scatter_axis_index]) or {}
     scatter_x_data = [str(value) for value in (scatter_axis.get("data") or [])]
     assert set(scatter_x_data) == {"研发", "销售", "市场", "职能"}, scatter_x_data
+
+
+# ---------------------------------------------------------------------------
+# 能源日负荷曲线场景
+# ---------------------------------------------------------------------------
+
+ENERGY_FIXTURE = (
+    Path(__file__).resolve().parents[1]
+    / "fixtures" / "industry" / "energy_load_profile" / "hourly_load.csv"
+)
+ENERGY_PROMPT = "帮我看看这7天的日负荷曲线，标出高峰和低谷时段"
+
+
+def _energy_hour(label: object) -> int | None:
+    digits = "".join(ch for ch in str(label) if ch.isdigit())
+    if not digits:
+        return None
+    return int(digits[:2]) if len(digits) >= 2 else int(digits)
+
+
+async def test_energy_load_profile_end_to_end(real_agent, tmp_path: Path):
+    profile = await ingest(
+        DataSource(kind="file", path=str(ENERGY_FIXTURE), name="园区变压器负荷")
+    )
+    model_ = SimpleNamespace(
+        user_prompt=ENERGY_PROMPT,
+        file_paths=[str(ENERGY_FIXTURE)],
+        config=None,
+        mcp_prompt="",
+        skill_prompt="",
+        model_type="deepseek",
+    )
+
+    result = await run_agent_pipeline(
+        real_agent, model_, profile, tmp_path, task_id=None, max_iterations=18
+    )
+    logs = result["agent_logs"]
+    assert result["successful_charts"], "未产出任何图表\n" + "\n".join(logs[-10:])
+
+    line_charts = [
+        chart for chart in result["successful_charts"]
+        if str((chart.get("plan") or {}).get("chart_type", "")).lower() in {"line", "area"}
+    ]
+    assert line_charts, "日负荷曲线应出 Line/Area: " + "\n".join(logs[-10:])
+
+    code_files = sorted(tmp_path.glob("**/code/*success*.py"))
+    assert code_files, f"没有 success 代码: {logs[-10:]}"
+    all_options = _replay_chart_options(code_files, tmp_path, "energy_replay")
+
+    candidate = None
+    for opts in all_options:
+        line_series = [
+            node for node in _series_nodes(opts)
+            if str(_opts_dict(node).get("type")) in {"line", "area"}
+        ]
+        x_axis = opts.get("xAxis")
+        x_node = (x_axis[0] if isinstance(x_axis, list) else x_axis) or {}
+        x_data = [str(value) for value in (x_node.get("data") or [])]
+        if len(line_series) >= 7 and len(x_data) == 24:
+            candidate = (opts, line_series, x_data)
+            break
+    assert candidate is not None, "未找到 7 条日曲线 × 24 小时的 Line 图"
+
+    opts, line_series, x_data = candidate
+    # 类目可以是 0时/00/00:00，只要 24 个且顺序正确
+    assert [_energy_hour(value) for value in x_data] == list(range(24)), x_data
+    assert all("温度" not in str(_opts_dict(node).get("name") or "") for node in line_series)
+
+    ranges = _markarea_ranges(_opts_dict(line_series[0]))
+    assert len(ranges) >= 2, ranges
+    for start, end in ranges:
+        assert start in x_data, (start, x_data)
+        assert end in x_data, (end, x_data)
+    flat_hours = [
+        _energy_hour(value) for pair in ranges for value in pair
+    ]
+    assert any(hour is not None and 17 <= hour <= 18 for hour in flat_hours), flat_hours
+    assert any(hour is not None and 0 <= hour <= 2 for hour in flat_hours), flat_hours

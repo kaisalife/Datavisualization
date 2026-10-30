@@ -326,7 +326,8 @@ $env:BACKEND_URL="http://localhost:5000"
   `temporal-heatmap`（时段×星期二维矩阵：日期/小时透视、空 bucket 不补 0）、
   `retail-promotion`（零售促销期：日销售趋势 + markArea 活动窗口，区间从促销标记/用户日期推导）、
   `hr-compensation`（薪酬分布：原始员工明细 → 分组 Boxplot + 观测散点，不先聚合成均值）、
-  `funnel-conversion`（转化递减：Funnel 保持业务环节顺序、按会话去重）；后七个都带
+  `energy-load-profile`（日负荷曲线：多日按 0–23 时对齐，峰谷 markArea，缺失小时不补 0）、
+  `funnel-conversion`（转化递减：Funnel 保持业务环节顺序、按会话去重）；后八个都带
   `require_keywords` 门控。
 - frontmatter 的 `user_keywords` **支持折行**（多行行内数组）；解析器会拼到 `]` 为止。
   `matches()` 会对传入的 chart_type/analysis_task 再做一次归一化；关键词匹配前统一拆成
@@ -344,8 +345,9 @@ $env:BACKEND_URL="http://localhost:5000"
   `temporal_heatmap`（7×12 矩阵、周六 10 时空 bucket 不补 0）、
   `funnel_conversion`（5 环节业务顺序、原始人数、`sort_="none"`）、
   `retail_promotion`（61 天日销售、两段 markArea 促销窗口、区间与 x 轴逐字对齐）、
-  `hr_compensation`（120 名员工、4 部门 Boxplot+120 个观测散点、3 个 IQR 离群点）。整体规划见
-  `docs/行业场景扩展规划.md`（P0 已全部交付，P1 已交付零售促销与薪酬分布）。
+  `hr_compensation`（120 名员工、4 部门 Boxplot+120 个观测散点、3 个 IQR 离群点）、
+  `energy_load_profile`（7 天 ×24 小时透视、峰谷 17–19 时 / 0–2 时 markArea）。整体规划见
+  `docs/行业场景扩展规划.md`（P0 已全部交付，P1 已交付零售促销、薪酬分布与日负荷）。
 - series 的 `extra_semantics` 带 `source_kind` / `source_path`，技能可按数据来源选择；
   不要把“图片/PDF 就特殊处理”写进图表代码。
 - 技能是场景工作流，RAG 是 pyecharts API 示例，两者互补：技能告诉你“怎么处理这类数据”，
