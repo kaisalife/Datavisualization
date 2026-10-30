@@ -333,7 +333,9 @@ $env:BACKEND_URL="http://localhost:5000"
   `finance-portfolio`（组合收益/回撤/相关性：日收益 Histogram + 回撤 Area + HeatMap）、
   `funnel-conversion`（转化递减：Funnel 保持业务环节顺序、按会话去重）、
   `china-region-map`（省级区域分布：Map/china，地名剥行政后缀成 region 键，
-  未匹配行过滤不臆造）；后十个都带
+  未匹配行过滤不臆造）、
+  `hierarchy-sunburst`（层级构成：宽表 行标签=父级 × 数值列=子级 建嵌套树，
+  父级不带 value、0/负值剔除、两级长表回退 Treemap）；后十一个都带
   `require_keywords` 门控。
 - frontmatter 的 `user_keywords` **支持折行**（多行行内数组）；解析器会拼到 `]` 为止。
   `matches()` 会对传入的 chart_type/analysis_task 再做一次归一化；关键词匹配前统一拆成
@@ -359,9 +361,15 @@ $env:BACKEND_URL="http://localhost:5000"
   `hr_compensation`（120 名员工、4 部门 Boxplot+120 个观测散点、3 个 IQR 离群点）、
   `energy_load_profile`（7 天 ×24 小时透视、峰谷 17–19 时 / 0–2 时 markArea）、
   `finance_portfolio`（130 天组合净值、10 箱收益分布、-5.55% 最大回撤、4×4 相关性 HeatMap）、
-  `china_map`（31 省带后缀地名、海外订单行过滤、visualMap 按数据量程、地图 JS 内联无 CDN）。
-  整体规划见 `docs/行业场景扩展规划.md`（P0 / P1 均已全部交付，P2 地图已交付，
-  Geo/Sunburst/WordCloud 分词待做）。
+  `china_map`（31 省带后缀地名、海外订单行过滤、visualMap 按数据量程、地图 JS 内联无 CDN）、
+  `hierarchy_sunburst`（5 部门×4 科目宽表建树、行政部培训费 0 剔除、父级节点不带 value）。
+  整体规划见 `docs/行业场景扩展规划.md`（P0 / P1 均已全部交付，P2 地图/旭日已交付，
+  WordCloud 分词待做，Geo/PictorialBar 不排期）。
+- **新增 ChartType 的全同步清单**（漏一处 = 真机被守护层丢弃或 LLM 看不到）：
+  `Entity/plan_models.py` ChartType → `plan_validator.CHART_TYPE_WHITELIST` →
+  `prompts/agent_planning_prompt.py` 类型枚举 → `skill_polisher._CHART_TYPES` →
+  `chart_data_check._EXPECTED_SERIES_TYPES` → `chart_recommend._DISPLAY/_CHART_ALIASES` →
+  `chart_gen_prompt.py` 类型实现约定 → `test_chart_prompt_rules` 防回归断言。
 - series 的 `extra_semantics` 带 `source_kind` / `source_path`，技能可按数据来源选择；
   不要把“图片/PDF 就特殊处理”写进图表代码。
 - 技能是场景工作流，RAG 是 pyecharts API 示例，两者互补：技能告诉你“怎么处理这类数据”，

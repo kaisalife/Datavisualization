@@ -123,6 +123,13 @@ agent_generate_chart_prompt = """
   范式：`s.str.replace(r"(维吾尔|壮族|回族)?自治区$|特别行政区$|省$|市$", "", regex=True)`。
   清洗后仍无法对应省级地名的行**直接过滤**（地图会忽略未知 region），不要臆造映射；
   用户数据是地级市/区县时省级地图画不了，改用 Top-N Bar 并在代码注释说明原因。
+- `Sunburst`：用 `from pyecharts.charts import Sunburst`，数据是**嵌套 dict 树**
+  `[{{"name": 父级, "children": [{{"name": 子级, "value": 数值}}, ...]}}, ...]`。
+  宽表（行标签=父级，多列数值=子级）建树范式：
+  `data = [{{"name": str(row[父级列]), "children": [{{"name": col, "value": float(row[col])}} for col in 数值列 if pd.notna(row[col]) and row[col] > 0]}} for _, row in df.iterrows()]`。
+  必须设 `radius=["12%", "88%"]`（留中心空心），`label_opts=opts.LabelOpts(formatter="{{b}}")`。
+  **负值/0 值必须剔除**（Sunburst 不支持负值，0 会画出零宽度扇区），整行子级被剔空时
+  该父级一并剔除；数值列超过 12 个时改用 Top-N Bar，不要画成一圈密不透风的细扇区。
 - 其他类型严格按 RAG 参考文档的真实 API 写，拿不准时优先用 Bar/Line/Pie/Scatter。
 
 ## 输出

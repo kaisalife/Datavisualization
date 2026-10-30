@@ -20,7 +20,9 @@
 - 日负荷：7 条日曲线 ×24 小时，峰谷 markArea 与 x 轴类目对齐，缺失小时不补 0；
 - 金融组合：10 箱收益分布、-5.55% 最大回撤 Area、4×4 相关性 HeatMap（对角线 1）；
 - 区域地图：Map/china、地名清洗成短名（广东 在，广东省 不在）、
-  海外订单过滤不臆造、visualMap 量程按数据、HTML 无 CDN 残留（地图 JS 内联）。
+  海外订单过滤不臆造、visualMap 量程按数据、HTML 无 CDN 残留（地图 JS 内联）；
+- 层级旭日：Sunburst 嵌套树（部门→科目）、父级不带 value、行政部培训费 0 剔除、
+  radius 中心空心、研发部人力 480.0 数值保真。
 """
 from __future__ import annotations
 
@@ -971,3 +973,88 @@ async def test_china_region_map_end_to_end(real_agent, tmp_path: Path):
         html = Path(chart["chart_path"]).read_text(encoding="utf-8")
         assert "assets.pyecharts.org" not in html, "地图产物不应依赖 CDN"
         assert "registerMap" in html
+
+
+# ---------------------------------------------------------------------------
+# 层级构成旭日图（部门 × 费用科目）场景
+# ---------------------------------------------------------------------------
+
+SUNBURST_FIXTURE = (
+    Path(__file__).resolve().parents[1]
+    / "fixtures" / "industry" / "hierarchy_sunburst" / "部门预算.csv"
+)
+SUNBURST_PROMPT = "用旭日图展示各部门的费用构成"
+
+
+def _sunburst_children(series: dict, parent_name: str) -> list[dict]:
+    """取 sunburst 树里指定父级节点的 children（{"name","value"} 列表）。"""
+    for node in series.get("data") or []:
+        if isinstance(node, dict) and str(node.get("name")) == parent_name:
+            return [c for c in (node.get("children") or []) if isinstance(c, dict)]
+    return []
+
+
+async def test_hierarchy_sunburst_end_to_end(real_agent, tmp_path: Path):
+    profile = await ingest(
+        DataSource(kind="file", path=str(SUNBURST_FIXTURE), name="部门预算")
+    )
+    model_ = SimpleNamespace(
+        user_prompt=SUNBURST_PROMPT,
+        file_paths=[str(SUNBURST_FIXTURE)],
+        config=None,
+        mcp_prompt="",
+        skill_prompt="",
+        model_type="deepseek",
+    )
+
+    result = await run_agent_pipeline(
+        real_agent, model_, profile, tmp_path, task_id=None, max_iterations=18
+    )
+    logs = result["agent_logs"]
+    assert result["successful_charts"], "未产出任何图表\n" + "\n".join(logs[-10:])
+
+    sunburst_charts = [
+        chart for chart in result["successful_charts"]
+        if str((chart.get("plan") or {}).get("chart_type", "")).lower() == "sunburst"
+    ]
+    assert sunburst_charts, "点名'旭日图'应选 Sunburst 类型: " + "\n".join(logs[-10:])
+
+    code_files = sorted(tmp_path.glob("**/code/*success*.py"))
+    assert code_files, f"没有 success 代码: {logs[-10:]}"
+    all_options = _replay_chart_options(code_files, tmp_path, "sunburst_replay")
+
+    sunburst_series = next(
+        (
+            _opts_dict(node)
+            for opts in all_options
+            for node in _series_nodes(opts)
+            if str(_opts_dict(node).get("type")) == "sunburst"
+        ),
+        None,
+    )
+    assert sunburst_series is not None, "成功代码里没有 sunburst series"
+
+    # 1) radius 双层留中心空心（两级可读）
+    radius = sunburst_series.get("radius")
+    assert isinstance(radius, (list, tuple)) and len(radius) == 2, radius
+
+    # 2) 树结构：5 个部门父级节点，父级只带 name+children
+    data = [node for node in (sunburst_series.get("data") or []) if isinstance(node, dict)]
+    names = {str(node.get("name")) for node in data}
+    assert {"研发部", "市场部", "销售部", "售后部", "行政部"} <= names, names
+    for node in data:
+        assert "children" in node and node.get("children"), node
+        assert "value" not in node, f"父级节点不应带 value: {node.get('name')}"
+
+    # 3) 数值保真：研发部人力成本 480.0（README 基准）
+    rd_children = {c["name"]: float(c["value"]) for c in _sunburst_children(sunburst_series, "研发部")}
+    assert rd_children.get("人力成本") == pytest.approx(480.0, abs=0.01)
+
+    # 4) 0 值剔除：行政部只有 3 个子级，培训费不出现
+    admin_children = {c["name"] for c in _sunburst_children(sunburst_series, "行政部")}
+    assert admin_children == {"人力成本", "设备采购", "差旅费"}, admin_children
+
+    # 5) 全树无 0/负值
+    for node in data:
+        for child in node.get("children") or []:
+            assert float(child.get("value") or 0) > 0, child
