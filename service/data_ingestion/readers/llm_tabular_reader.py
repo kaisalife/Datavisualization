@@ -23,7 +23,15 @@ from service.runtime.utils import extract_json_from_response
 
 logger = get_logger(__name__)
 
-_LLM_EXTS = {".html", ".htm", ".md", ".txt", ".log"}
+# 文本类文档 + 代码/配置类文档：先按纯文本读入，再由 LLM 抽取其中的表格数据。
+# 代码文件（py/js/java/sql 等）里的常量表、日志片段、配置清单经常需要转成表，
+# 开题报告要求支持“代码文档”，这些扩展名由此进入同一套抽表流程。
+_LLM_EXTS = {
+    ".html", ".htm", ".md", ".txt", ".log",
+    ".py", ".js", ".ts", ".jsx", ".tsx", ".java", ".kt", ".c", ".h", ".cpp", ".hpp",
+    ".cs", ".go", ".rs", ".rb", ".php", ".sql", ".sh", ".bat", ".ps1",
+    ".yaml", ".yml", ".ini", ".cfg", ".conf", ".toml", ".xml", ".properties",
+}
 _MAX_TEXT_CHARS = 20000
 _MAX_ROWS = 200
 
