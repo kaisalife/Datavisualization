@@ -957,7 +957,15 @@ def test_save_as_image_toolbox_is_idempotent_and_filename_is_safe():
 
 
 def test_chart_templates_are_registered_and_parse_config():
-    assert set(CHART_TEMPLATES) == {"business", "editorial", "vibrant", "dark"}
+    assert set(CHART_TEMPLATES) == {
+        "business",
+        "editorial",
+        "vibrant",
+        "dark",
+        "consulting",
+        "ocean",
+        "forest",
+    }
     for name in CHART_TEMPLATES:
         template = get_template(name)
         assert len(template.palette) >= 8
@@ -966,8 +974,59 @@ def test_chart_templates_are_registered_and_parse_config():
         assert set(template.dark_tones) == set(TONE_DARK)
     assert get_template("missing").key == "business"
     assert template_from_config('{"template": "editorial"}') == "editorial"
+    custom = template_from_config(
+        '{"template": {"base": "dark", "background": "#000000"}}'
+    )
+    assert isinstance(custom, dict)
+    assert custom["base"] == "dark"
+    assert custom["background"] == "#000000"
     assert template_from_config("not-json", fallback="vibrant") == "vibrant"
     assert template_from_config(None, fallback="vibrant") == "vibrant"
+
+
+def test_custom_template_components_assemble_from_dict():
+    custom = {
+        "base": "editorial",
+        "label": "品牌模板",
+        "background": {"color": "#112233"},
+        "palette": {"colors": ["#111111", "#222222", "#333333"]},
+        "typography": {"font_family": "SimSun", "title_align": "center"},
+        "axis": {"grid_line": "#444444", "axis_line": "#555555"},
+        "tooltip": {"background": "#000000", "border": "#666666"},
+        "sequential": ["#eeeeee", "#888888", "#333333"],
+        "type_options": {"radar": {"line_width": 4, "area_opacity": 0.3}},
+    }
+    chart = (
+        Bar()
+        .add_xaxis(["A", "B"])
+        .add_yaxis("销售额", [1200, 1500])
+        .set_global_opts(title_opts=opts.TitleOpts(title="自定义模板"))
+    )
+    polish_options(chart.options, width=900, template=custom)
+
+    assert chart.options["backgroundColor"] == "#112233"
+    assert chart.options["color"] == ["#111111", "#222222", "#333333"]
+    title = _dict(chart.options["title"])
+    assert _dict(title["textStyle"])["fontFamily"] == "SimSun"
+    assert title["left"] == "center"
+    tooltip = _dict(chart.options["tooltip"])
+    assert tooltip["backgroundColor"] == "#000000"
+    assert tooltip["borderColor"] == "#666666"
+
+    radar = (
+        Radar()
+        .add_schema(
+            schema=[
+                opts.RadarIndicatorItem(name="性能", max_=100),
+                opts.RadarIndicatorItem(name="稳定", max_=100),
+            ]
+        )
+        .add("方案", [[80, 72]])
+    )
+    polish_options(radar.options, width=900, template=custom)
+    radar_series = radar.options["series"][0]
+    assert _dict(radar_series["lineStyle"])["width"] == 4
+    assert _dict(radar_series["areaStyle"])["opacity"] == 0.3
 
 
 def test_editorial_template_applies_background_palette_and_left_title():
@@ -1033,8 +1092,8 @@ def test_type_specific_styles_cover_radar_gauge_funnel():
     polish_options(radar.options, width=900, template="editorial")
     radar_series = radar.options["series"][0]
     assert _dict(radar_series["lineStyle"])["show"] is True
-    assert _dict(radar_series["lineStyle"])["width"] == 2
-    assert _dict(radar_series["areaStyle"])["opacity"] == 0.12
+    assert _dict(radar_series["lineStyle"])["width"] == get_template("editorial").type_options["radar"]["line_width"]
+    assert _dict(radar_series["areaStyle"])["opacity"] == get_template("editorial").type_options["radar"]["area_opacity"]
     radar_axis = _dict(radar.options["radar"][0])
     assert radar_axis["shape"] == "polygon"
     assert radar_axis["splitNumber"] == 4
@@ -1046,7 +1105,7 @@ def test_type_specific_styles_cover_radar_gauge_funnel():
     progress = _dict(gauge_series["progress"])
     assert progress["show"] is True
     assert progress["roundCap"] is True
-    assert progress["width"] == 10
+    assert progress["width"] == get_template("dark").type_options["gauge"]["progress_width"]
     assert _dict(gauge_series["detail"])["color"] == TONE_DARK["title"]
     assert _dict(_dict(gauge_series["axisLine"])["lineStyle"])["color"] == "#1E293B"
 
@@ -1088,6 +1147,35 @@ def test_type_specific_styles_cover_network_sunburst_wordcloud():
     polish_options(wordcloud.options, width=900, template="editorial")
     text_style = _dict(wordcloud.options["series"][0]["textStyle"])
     assert "Microsoft YaHei" in _dict(text_style["normal"])["fontFamily"]
+
+
+def test_sandbox_render_accepts_custom_template_dict(tmp_path: Path):
+    code = """
+from pyecharts import options as opts
+from pyecharts.charts import Bar
+
+chart = (
+    Bar()
+    .add_xaxis(['A', 'B'])
+    .add_yaxis('销售额', [1200, 1500])
+    .set_global_opts(title_opts=opts.TitleOpts(title='自定义模板渲染'))
+)
+chart.render()
+"""
+    custom = {
+        "base": "editorial",
+        "background": "#112233",
+        "palette": {"colors": ["#111111", "#222222"]},
+        "typography": {"font_family": "SimSun"},
+    }
+    result = execute_chart_code(
+        code, charts_folder=tmp_path, plan_id="custom-template", template=custom
+    )
+    assert result.success, result.output
+    html = Path(result.chart_path).read_text(encoding="utf-8")
+    assert "#112233" in html
+    assert "#111111" in html
+    assert "SimSun" in html
 
 
 def test_sandbox_render_applies_template_env(tmp_path: Path):

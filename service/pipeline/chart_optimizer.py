@@ -114,7 +114,7 @@ async def optimize_single_chart(
     chart_id: str,
     data_path: str,
     output_folder: Path,
-    template: str = "business",
+    template: str | dict | None = "business",
     engine=None,
     retriever=None,
     dataset_summary: str = "(未提供)",

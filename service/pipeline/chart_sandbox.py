@@ -174,7 +174,7 @@ def execute_chart_code(
     charts_folder: Path,
     plan_id: str,
     timeout: int | None = None,
-    template: str = "business",
+    template: str | dict | None = "business",
 ) -> SandboxResult:
     """沙箱执行图表代码并做产物校验/重命名兜底。
 
@@ -201,7 +201,10 @@ def execute_chart_code(
     run_env = dict(os.environ)
     run_env["CHART_OUTPUT_DIR"] = charts_folder_abs
     run_env["CHART_OUTPUT_NAME"] = chart_filename
-    run_env["CHART_TEMPLATE"] = str(template or "business")
+    if isinstance(template, (dict, list)):
+        run_env["CHART_TEMPLATE"] = json.dumps(template, ensure_ascii=False)
+    else:
+        run_env["CHART_TEMPLATE"] = str(template or "business")
 
     try:
         proc = run_python_safely(

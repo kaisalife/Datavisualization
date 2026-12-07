@@ -74,7 +74,7 @@ api/
 | `db_config` | 条件 | JSON string | 数据库连接配置（非法 JSON / 不支持的 `type` / sqlite 缺 `database` 直接 `400`）；可选 `tables` 数组或 `query` 自定义 SQL |
 | `api_config` | 条件 | JSON string | 外部 API 数据源配置（缺 `url` 且无 `api_type` 直接 `400`） |
 | `user_prompt` | 可选 | string | 可视化需求描述 |
-| `config` | 可选 | string | 图表配置 JSON；`{"template":"business|editorial|vibrant|dark"}` 选择视觉模板，显式配色/背景优先 |
+| `config` | 可选 | string | 图表配置 JSON；`template` 可为预设名（7 套）或组件 dict（background/palette/typography/axis/tooltip/type_options），显式配色/背景优先 |
 | `model_url` | 可选 | string | LLM 端点地址（默认走 `.env`） |
 | `model_type` | 可选 | string | 模型名 |
 | `model_api_key` | 可选 | string | 模型密钥（默认走 `.env`） |
@@ -82,6 +82,9 @@ api/
 | `skill_prompt` | 可选 | string | Skill 提示 |
 | `viz_mode` | 可选 | string | `agent` / `auto`（默认，自主流水线）、`legacy` / `chart` / `scientific`（固定 plan 流水线） |
 | `multi_table` | 可选 | bool | `true` 时抽出图片 / PDF / Office 内嵌图片里的所有表（默认只取主表） |
+
+> 自定义模板示例（`config` 字符串）：
+> `{"template":{"base":"editorial","background":{"color":"#112233"},"palette":{"colors":["#111111","#C26D4B","#7A9A7E"]},"typography":{"font_family":"SimSun","title_align":"left"},"axis":{"grid_line":"#444444"},"tooltip":{"background":"#ffffff","border":"#666666"},"type_options":{"radar":{"line_width":3,"area_opacity":0.18}}}}`
 
 > `db_config.query` 只允许单条只读查询（`SELECT` / `WITH` / `SHOW` / `EXPLAIN`）；
 > 写操作或多语句（如 `select 1; drop table sales`）在提交阶段直接 `400`，不会进入任务队列。

@@ -456,15 +456,21 @@ $env:BACKEND_URL="http://localhost:5000"
 统一润色 `chart.options`，只补缺失项/修正明显不合理的默认值，不覆盖用户合理的显式配色与
 自定义 tooltip；对会直接造成重叠/裁切的标签方位、轴名位置做确定性纠正。规则：
 
-- **视觉模板**：`chart_theme.CHART_TEMPLATES` 定义 `business`（商务蓝，后端默认）、
-  `editorial`（雅致报告，前端默认）、`vibrant`（鲜明活力）、`dark`（深色科技）；
-  每套含调色板、背景、文字 token、轴线/网格/tooltip 色。`polish_options(..., template=...)`
-  用 ContextVar 设当前模板，`tone_for()`/`palette_for()` 自动取模板值；用户显式
-  `set_colors`/`backgroundColor` 不被覆盖。前端输入区模板选择器把
-  `{"template": "..."}` 放进 `config`，经 `generate_single_chart` → 沙箱
-  `CHART_TEMPLATE` 环境变量生效；优化/重渲染从资产 `template` 继承，优化请求的
-  `config` 可覆盖。`CHART_TEMPLATE` 环境变量是 API 调用的缺省入口；前端选择存
-  `localStorage('dvs_chart_template')`，重启后保持
+- **视觉模板**：`chart_theme.CHART_TEMPLATES` 有 7 个预设：`business`（商务蓝，后端默认）、
+  `editorial`（雅致报告，前端默认）、`vibrant`（鲜明活力）、`dark`（深色科技）、
+  `consulting`（咨询极简）、`ocean`（海雾青）、`forest`（森野绿）。模板已组件化：
+  `background` / `palette.colors` / `palette.sequential` / `typography`（字体、标题对齐）/
+  `axis`（轴线、网格）/ `tooltip`（背景、边框）/ `tones`（明暗文字 token）/
+  `type_options`（雷达、仪表盘等单类型参数）。`build_template({...})` 可从任意预设
+  `base` 组装自定义模板；`config.template` 既可以是预设名，也可以是组件 dict 或 JSON 字符串
+  （如 `{"base":"editorial","background":{"color":"#112233"},"palette":{"colors":[...]}}`）。
+  `polish_options(..., template=...)` 用 ContextVar 设当前模板对象，`tone_for()` /
+  `palette_for()` / `font_family_for()` / `type_options_for()` 自动取模板值；用户显式
+  `set_colors`/`backgroundColor` 不被覆盖。前端输入区模板选择器（含「自定义…」弹窗）把
+  preset 或组件 dict 放进 `config`，经 `generate_single_chart` → 沙箱 `CHART_TEMPLATE`
+  环境变量生效；优化/重渲染从资产 `template` 继承，优化请求的 `config` 可覆盖。
+  `CHART_TEMPLATE` 环境变量（可放 JSON）是 API 调用的缺省入口；前端选择存
+  `localStorage('dvs_chart_template')` / `dvs_custom_template`，重启后保持
 - **类型专属样式**：`_polish_type_specific` 覆盖 Radar（polygon + 线/填充）、Gauge
   （progress/pointer/detail/anchor）、Funnel（gap/内标签）、Sankey/Graph/Parallel（连线
   可见度）、Pie/Heatmap/Sunburst（描边圆角）、WordCloud（字体/阴影）、Map（描边/悬浮）、

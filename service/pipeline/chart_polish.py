@@ -24,24 +24,28 @@ except ImportError:  # pragma: no cover - pyecharts 是运行期硬依赖
     BasicOpts = ()  # type: ignore[assignment]
 
 try:
-    from service.pipeline.chart_theme import DVS_FONT_FAMILY as FONT_FAMILY
     from service.pipeline.chart_theme import DVS_PALETTE as PALETTE
     from service.pipeline.chart_theme import (
+        font_family_for,
         get_template,
         palette_for,
         reset_active_template,
+        sequential_for,
         set_active_template,
         tone_for,
+        type_options_for,
     )
 except ImportError:  # pragma: no cover - 沙箱双导入差异
-    from .chart_theme import DVS_FONT_FAMILY as FONT_FAMILY  # type: ignore
     from .chart_theme import DVS_PALETTE as PALETTE  # type: ignore
     from .chart_theme import (  # type: ignore
+        font_family_for,
         get_template,
         palette_for,
         reset_active_template,
+        sequential_for,
         set_active_template,
         tone_for,
+        type_options_for,
     )
 
 # 坐标轴 / 数据标签的大数字统一加千分位；数值型之外的值原样返回
@@ -458,7 +462,7 @@ def _polish_title(options: dict[str, Any], *, dark: bool, width: int, multi_grid
         text = str(title.get("text") or "")
         text_style = _ensure_dict(title, "textStyle")
         if text_style is not None:
-            _set_missing(text_style, "fontFamily", FONT_FAMILY)
+            _set_missing(text_style, "fontFamily", font_family_for())
             font_size = 16 if _display_width(text) * 9 > width * 0.9 else 18
             _set_missing(text_style, "fontSize", font_size)
             _set_missing(text_style, "fontWeight", "bold")
@@ -472,7 +476,7 @@ def _polish_title(options: dict[str, Any], *, dark: bool, width: int, multi_grid
         if title.get("subtext"):
             sub_style = _ensure_dict(title, "subtextStyle")
             if sub_style is not None:
-                _set_missing(sub_style, "fontFamily", FONT_FAMILY)
+                _set_missing(sub_style, "fontFamily", font_family_for())
                 _set_missing(sub_style, "fontSize", 12)
                 _set_missing(sub_style, "color", tone["subtitle"])
                 sub_font = float(sub_style.get("fontSize") or 12)
@@ -496,7 +500,7 @@ def _polish_legend(
     for legend in _iter_dicts(options.get("legend")):
         text_style = _ensure_dict(legend, "textStyle")
         if text_style is not None:
-            _set_missing(text_style, "fontFamily", FONT_FAMILY)
+            _set_missing(text_style, "fontFamily", font_family_for())
             _set_missing(text_style, "fontSize", 12)
             _set_missing(text_style, "color", tone["legend_text"])
 
@@ -1063,7 +1067,7 @@ def _polish_axes(options: dict[str, Any], *, dark: bool, width: int) -> None:
         for axis in _iter_dicts(options.get(axis_key)):
             axis_label = _ensure_dict(axis, "axisLabel")
             if axis_label is not None:
-                _set_missing(axis_label, "fontFamily", FONT_FAMILY)
+                _set_missing(axis_label, "fontFamily", font_family_for())
                 _set_missing(axis_label, "fontSize", 12)
                 _set_missing(axis_label, "color", tone["axis_label"])
                 # 轴刻度仍可能因为画布变窄而碰撞，交给 ECharts 隐藏重叠项，
@@ -1072,7 +1076,7 @@ def _polish_axes(options: dict[str, Any], *, dark: bool, width: int) -> None:
 
             name_style = _ensure_dict(axis, "nameTextStyle")
             if name_style is not None:
-                _set_missing(name_style, "fontFamily", FONT_FAMILY)
+                _set_missing(name_style, "fontFamily", font_family_for())
                 _set_missing(name_style, "fontSize", 12)
                 _set_missing(name_style, "color", tone["axis_name"])
 
@@ -1217,7 +1221,7 @@ def _polish_tooltip(options: dict[str, Any], *, dark: bool) -> None:
 
         text_style = _ensure_dict(tooltip, "textStyle")
         if text_style is not None:
-            _set_missing(text_style, "fontFamily", FONT_FAMILY)
+            _set_missing(text_style, "fontFamily", font_family_for())
             _set_missing(text_style, "fontSize", 13)
             if dark:
                 _set_missing(text_style, "color", tone_for(True)["tooltip_text"])
@@ -1329,7 +1333,7 @@ def _polish_label(
         if converted:
             label["formatter"] = JsCode(converted)
 
-    _set_missing(label, "fontFamily", FONT_FAMILY)
+    _set_missing(label, "fontFamily", font_family_for())
     _set_missing(label, "fontSize", 11)
     position = str(label.get("position") or "").lower()
     if position in {"top", "right", "outside", "bottom"} and label.get("color") is None:
@@ -1378,7 +1382,7 @@ def _polish_mark_line(series: dict[str, Any]) -> None:
             "insideEndTop" if has_x_axis and not has_y_axis else "insideStartTop"
         )
         _set_missing(label, "fontSize", 11)
-        _set_missing(label, "fontFamily", FONT_FAMILY)
+        _set_missing(label, "fontFamily", font_family_for())
 
 
 def _polish_series(options: dict[str, Any], *, dark: bool) -> None:
@@ -1516,7 +1520,7 @@ def _polish_treemap(options: dict[str, Any], *, dark: bool) -> None:
         label = _ensure_dict(node, "label")
         if label is not None:
             tone = tone_for(dark)
-            _set_missing(label, "fontFamily", FONT_FAMILY)
+            _set_missing(label, "fontFamily", font_family_for())
             _set_missing(label, "fontSize", 12)
             if label.get("color") is None:
                 # 深色文字 + 浅色描边在黄/粉/蓝/绿块上都比白字清楚
@@ -1658,6 +1662,11 @@ def _apply_template(
         text_style = _ensure_dict(visual, "textStyle")
         if text_style is not None:
             _set_missing(text_style, "color", tone["axis_label"])
+        in_range = _ensure_dict(visual, "inRange")
+        if in_range is not None and in_range.get("color") is None:
+            colors = sequential_for()
+            if colors:
+                in_range["color"] = list(colors)
 
     for series in _series(options):
         if template.key in {"editorial", "vibrant"}:
@@ -1677,30 +1686,43 @@ def _polish_type_specific(options: dict[str, Any], *, dark: bool, template) -> N
     tone = template.dark_tones if dark else template.light_tones
     palette = list(template.palette)
     accent = palette[0] if palette else "#4E79A7"
+    type_options = getattr(template, "type_options", {}) or {}
+
+    def _cfg(kind: str) -> dict:
+        value = type_options.get(kind)
+        return value if isinstance(value, dict) else {}
 
     for series in _series(options):
         series_type = str(series.get("type") or "").lower()
 
         if series_type == "radar":
+            cfg = _cfg("radar")
             line_style = _ensure_dict(series, "lineStyle")
             if line_style is not None:
                 _set_default_if(line_style, "show", False, True)
-                _set_missing(line_style, "width", 2)
-                _set_missing(line_style, "opacity", 0.9)
+                _set_missing(line_style, "width", cfg.get("line_width", 2))
+                _set_missing(line_style, "opacity", cfg.get("line_opacity", 0.9))
             area_style = _ensure_dict(series, "areaStyle")
             if area_style is not None:
-                _set_default_if(area_style, "opacity", 0, 0.12)
-            _set_missing(series, "symbolSize", 5)
+                _set_default_if(
+                    area_style, "opacity", 0, cfg.get("area_opacity", 0.12)
+                )
+            _set_missing(series, "symbolSize", cfg.get("symbol_size", 5))
             label = _ensure_dict(series, "label")
             if label is not None:
                 _set_default_if(label, "show", True, False)
 
         elif series_type == "gauge":
+            cfg = _cfg("gauge")
             progress = _ensure_dict(series, "progress")
             if progress is not None:
-                _set_default_if(progress, "show", False, True)
-                _set_default_if(progress, "roundCap", False, True)
-                _set_missing(progress, "width", 10)
+                _set_default_if(progress, "show", False, cfg.get("progress_show", True))
+                _set_default_if(
+                    progress, "roundCap", False, cfg.get("progress_round_cap", True)
+                )
+                _set_default_if(
+                    progress, "width", 10, cfg.get("progress_width", 10)
+                )
                 item_style = _ensure_dict(progress, "itemStyle")
                 if item_style is not None:
                     _set_missing(item_style, "color", accent)
@@ -1708,12 +1730,14 @@ def _polish_type_specific(options: dict[str, Any], *, dark: bool, template) -> N
             if axis_line is not None:
                 line_style = _ensure_dict(axis_line, "lineStyle")
                 if line_style is not None:
-                    _set_missing(line_style, "width", 12)
+                    _set_missing(line_style, "width", cfg.get("track_width", 12))
                     _set_missing(line_style, "color", template.grid_line)
             pointer = _ensure_dict(series, "pointer")
             if pointer is not None:
-                _set_default_if(pointer, "width", 8, 5)
-                _set_default_if(pointer, "length", "80%", "62%")
+                _set_default_if(pointer, "width", 8, cfg.get("pointer_width", 5))
+                _set_default_if(
+                    pointer, "length", "80%", cfg.get("pointer_length", "62%")
+                )
                 item_style = _ensure_dict(pointer, "itemStyle")
                 if item_style is not None:
                     _set_missing(item_style, "color", accent)
@@ -1728,7 +1752,9 @@ def _polish_type_specific(options: dict[str, Any], *, dark: bool, template) -> N
             detail = _ensure_dict(series, "detail")
             if detail is not None:
                 _set_default_if(detail, "color", "#464646", tone["title"])
-                _set_default_if(detail, "fontSize", 15, 26)
+                _set_default_if(
+                    detail, "fontSize", 15, cfg.get("detail_size", 26)
+                )
                 _set_default_if(detail, "fontWeight", "normal", 700)
             title = _ensure_dict(series, "title")
             if title is not None:
@@ -1744,102 +1770,114 @@ def _polish_type_specific(options: dict[str, Any], *, dark: bool, template) -> N
                     _set_missing(line_style, "color", template.grid_line)
 
         elif series_type == "funnel":
-            _set_default_if(series, "gap", 0, 2)
-            _set_default_if(series, "minSize", "0%", "12%")
-            _set_default_if(series, "maxSize", "100%", "92%")
+            cfg = _cfg("funnel")
+            _set_default_if(series, "gap", 0, cfg.get("gap", 2))
+            _set_default_if(series, "minSize", "0%", cfg.get("min_size", "12%"))
+            _set_default_if(series, "maxSize", "100%", cfg.get("max_size", "92%"))
             item_style = _ensure_dict(series, "itemStyle")
             if item_style is not None:
                 _set_missing(item_style, "borderColor", template.background)
-                _set_missing(item_style, "borderWidth", 2)
+                _set_missing(item_style, "borderWidth", cfg.get("border_width", 2))
             label = _ensure_dict(series, "label")
             if label is not None:
-                _set_default_if(label, "position", None, "inside")
+                _set_default_if(
+                    label, "position", None, cfg.get("label_position", "inside")
+                )
             label_line = _ensure_dict(series, "labelLine")
             if label_line is not None:
                 _set_default_if(label_line, "show", True, False)
 
         elif series_type == "sankey":
-            _set_default_if(series, "nodeWidth", 20, 16)
-            _set_default_if(series, "nodeGap", 8, 12)
+            cfg = _cfg("sankey")
+            _set_default_if(series, "nodeWidth", 20, cfg.get("node_width", 16))
+            _set_default_if(series, "nodeGap", 8, cfg.get("node_gap", 12))
             line_style = _ensure_dict(series, "lineStyle")
             if line_style is not None:
-                _set_missing(line_style, "opacity", 0.28)
-                _set_missing(line_style, "curveness", 0.5)
+                _set_missing(line_style, "opacity", cfg.get("link_opacity", 0.28))
+                _set_missing(line_style, "curveness", cfg.get("curveness", 0.5))
             label = _ensure_dict(series, "label")
             if label is not None:
                 _set_missing(label, "color", tone["axis_label"])
 
         elif series_type == "graph":
+            cfg = _cfg("graph")
             line_style = _ensure_dict(series, "lineStyle")
             if line_style is not None:
                 _set_default_if(line_style, "show", False, True)
-                _set_missing(line_style, "width", 1.2)
-                _set_missing(line_style, "opacity", 0.35)
-                _set_missing(line_style, "curveness", 0.12)
+                _set_missing(line_style, "width", cfg.get("line_width", 1.2))
+                _set_missing(line_style, "opacity", cfg.get("link_opacity", 0.35))
+                _set_missing(line_style, "curveness", cfg.get("curveness", 0.12))
             label = _ensure_dict(series, "label")
             if label is not None:
                 _set_missing(label, "color", tone["axis_label"])
 
         elif series_type == "parallel":
+            cfg = _cfg("parallel")
             line_style = _ensure_dict(series, "lineStyle")
             if line_style is not None:
                 _set_default_if(line_style, "show", False, True)
-                _set_missing(line_style, "width", 1.5)
-                _set_missing(line_style, "opacity", 0.4)
+                _set_missing(line_style, "width", cfg.get("line_width", 1.5))
+                _set_missing(line_style, "opacity", cfg.get("link_opacity", 0.4))
 
         elif series_type == "pie":
+            cfg = _cfg("pie")
             item_style = _ensure_dict(series, "itemStyle")
             if item_style is not None:
                 _set_missing(item_style, "borderColor", template.background)
-                _set_missing(item_style, "borderWidth", 2)
-                _set_missing(item_style, "borderRadius", 4)
+                _set_missing(item_style, "borderWidth", cfg.get("border_width", 2))
+                _set_missing(item_style, "borderRadius", cfg.get("border_radius", 4))
             label_line = _ensure_dict(series, "labelLine")
             if label_line is not None:
-                _set_missing(label_line, "length", 12)
-                _set_missing(label_line, "length2", 10)
+                _set_missing(label_line, "length", cfg.get("label_line_length", 12))
+                _set_missing(label_line, "length2", cfg.get("label_line_length2", 10))
 
         elif series_type == "heatmap":
+            cfg = _cfg("heatmap")
             item_style = _ensure_dict(series, "itemStyle")
             if item_style is not None:
                 _set_missing(item_style, "borderColor", template.background)
-                _set_missing(item_style, "borderWidth", 2)
-                _set_missing(item_style, "borderRadius", 4)
+                _set_missing(item_style, "borderWidth", cfg.get("border_width", 2))
+                _set_missing(item_style, "borderRadius", cfg.get("border_radius", 4))
 
         elif series_type == "sunburst":
+            cfg = _cfg("sunburst")
             item_style = _ensure_dict(series, "itemStyle")
             if item_style is not None:
                 _set_missing(item_style, "borderColor", template.background)
-                _set_missing(item_style, "borderWidth", 2)
-                _set_missing(item_style, "borderRadius", 4)
+                _set_missing(item_style, "borderWidth", cfg.get("border_width", 2))
+                _set_missing(item_style, "borderRadius", cfg.get("border_radius", 4))
             label = _ensure_dict(series, "label")
             if label is not None:
                 _set_missing(label, "color", tone["title"])
-                _set_missing(label, "fontSize", 11)
+                _set_missing(label, "fontSize", cfg.get("label_size", 11))
 
         elif series_type == "wordcloud":
+            cfg = _cfg("wordcloud")
             text_style = _ensure_dict(series, "textStyle")
             if text_style is not None:
                 normal = _ensure_dict(text_style, "normal")
                 if normal is not None:
-                    _set_missing(normal, "fontFamily", FONT_FAMILY)
+                    _set_missing(normal, "fontFamily", font_family_for())
                 emphasis = _ensure_dict(text_style, "emphasis")
                 if emphasis is not None:
-                    _set_missing(emphasis, "shadowBlur", 8)
+                    _set_missing(emphasis, "shadowBlur", cfg.get("shadow_blur", 8))
                     _set_missing(emphasis, "shadowColor", tone["data_label"])
 
         elif series_type == "themeriver":
+            cfg = _cfg("themeriver")
             label = _ensure_dict(series, "label")
             if label is not None:
                 _set_missing(label, "color", tone["axis_label"])
             item_style = _ensure_dict(series, "itemStyle")
             if item_style is not None:
-                _set_missing(item_style, "opacity", 0.75)
+                _set_missing(item_style, "opacity", cfg.get("item_opacity", 0.75))
 
         elif series_type == "map":
+            cfg = _cfg("map")
             item_style = _ensure_dict(series, "itemStyle")
             if item_style is not None:
                 _set_missing(item_style, "borderColor", template.background)
-                _set_missing(item_style, "borderWidth", 0.8)
+                _set_missing(item_style, "borderWidth", cfg.get("border_width", 0.8))
             label = _ensure_dict(series, "label")
             if label is not None:
                 _set_missing(label, "show", False)
@@ -1851,15 +1889,16 @@ def _polish_type_specific(options: dict[str, Any], *, dark: bool, template) -> N
                     _set_missing(emphasis_label, "color", tone["title"])
 
     # Radar 坐标系：多边形 + 轻量分层
+    radar_cfg = _cfg("radar")
     for radar in _iter_dicts(options.get("radar")):
-        _set_missing(radar, "shape", "polygon")
-        _set_missing(radar, "splitNumber", 4)
+        _set_missing(radar, "shape", radar_cfg.get("shape", "polygon"))
+        _set_missing(radar, "splitNumber", radar_cfg.get("split_number", 4))
         name_style = _ensure_dict(radar, "name")
         if name_style is not None:
             text_style = _ensure_dict(name_style, "textStyle")
             if text_style is not None:
                 _set_missing(text_style, "color", tone["axis_label"])
-                _set_missing(text_style, "fontFamily", FONT_FAMILY)
+                _set_missing(text_style, "fontFamily", font_family_for())
         split_line = _ensure_dict(radar, "splitLine")
         if split_line is not None:
             line_style = _ensure_dict(split_line, "lineStyle")
@@ -1980,7 +2019,7 @@ def polish_options(
     width: int | float | str | None = None,
     height: int | float | str | None = None,
     dark: bool = False,
-    template: str | None = None,
+    template: str | dict | None = None,
 ) -> dict[str, Any]:
     """按模板润色 chart.options；模板上下文在调用结束后恢复。
 
@@ -1991,7 +2030,7 @@ def polish_options(
     template_obj = get_template(
         template or os.getenv("CHART_TEMPLATE") or "business"
     )
-    token = set_active_template(template_obj.key)
+    token = set_active_template(template_obj)
     try:
         return _polish_options_impl(
             options,
@@ -2023,7 +2062,7 @@ def _bg_is_dark(options: dict[str, Any]) -> bool:
     return luminance is not None and luminance < 0.35
 
 
-def polish_chart(chart: Any, template: str | None = None) -> bool:
+def polish_chart(chart: Any, template: str | dict | None = None) -> bool:
     """在 chart.render() 前润色 ``chart.options``。
 
     Args:
@@ -2045,7 +2084,7 @@ def polish_chart(chart: Any, template: str | None = None) -> bool:
         width=getattr(chart, "width", None),
         height=getattr(chart, "height", None),
         dark=dark,
-        template=template_obj.key,
+        template=template_obj,
     )
     try:
         setattr(chart, "_datavis_polished", True)

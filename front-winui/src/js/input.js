@@ -1,5 +1,9 @@
 // ===== 输入框与发送逻辑 =====
 
+const CHART_TEMPLATE_KEYS = [
+  'business', 'editorial', 'vibrant', 'dark', 'consulting', 'ocean', 'forest',
+];
+
 // 首页示例卡：先把示例需求填好，再引导用户完成“选数据”这一步。
 // 之前只填提示词不选文件，用户按 Enter 会直接撞上“请先选择数据”的后端错误。
 function useSuggestion(type) {
@@ -262,9 +266,115 @@ function selectMode(el, mode) {
   state.vizMode = mode;
 }
 
+const THEME_DEFAULT = {
+  background: '#FAF8F4',
+  colors: ['#1F4E5F', '#C26D4B', '#7A9A7E', '#C9A227', '#546A7B'],
+  font: 'Microsoft YaHei, PingFang SC, Hiragino Sans GB, Noto Sans CJK SC, sans-serif',
+  titleAlign: 'left',
+  grid: '#E8E1D7',
+  tooltipBg: '#FFFFFF',
+  tooltipBorder: '#E5E0D8',
+};
+
+let _themeBuilderOpen = false;
+
+function _setThemeBuilderValues(custom) {
+  const c = custom || THEME_DEFAULT;
+  const set = (id, value) => {
+    const el = document.getElementById(id);
+    if (el && value != null) el.value = value;
+  };
+  set('tbBackground', c.background);
+  set('tbTitleAlign', c.titleAlign || 'left');
+  set('tbFont', c.font);
+  set('tbGrid', c.grid);
+  const colors = Array.isArray(c.colors) ? c.colors : THEME_DEFAULT.colors;
+  for (let i = 0; i < 5; i++) set('tbColor' + (i + 1), colors[i] || THEME_DEFAULT.colors[i]);
+  set('tbTooltipBg', c.tooltipBg);
+  set('tbTooltipBorder', c.tooltipBorder);
+}
+
+function openThemeBuilder() {
+  const modal = document.getElementById('themeBuilderModal');
+  if (!modal || _themeBuilderOpen) return;
+  const custom = state.customChartTemplate;
+  _setThemeBuilderValues(custom
+    ? {
+        background: (custom.background && custom.background.color) || THEME_DEFAULT.background,
+        colors: (custom.palette && custom.palette.colors) || THEME_DEFAULT.colors,
+        font: (custom.typography && custom.typography.font_family) || THEME_DEFAULT.font,
+        titleAlign: (custom.typography && custom.typography.title_align) || THEME_DEFAULT.titleAlign,
+        grid: (custom.axis && custom.axis.grid_line) || THEME_DEFAULT.grid,
+        tooltipBg: (custom.tooltip && custom.tooltip.background) || THEME_DEFAULT.tooltipBg,
+        tooltipBorder: (custom.tooltip && custom.tooltip.border) || THEME_DEFAULT.tooltipBorder,
+      }
+    : THEME_DEFAULT);
+  rememberOverlayFocus();
+  modal.classList.add('show');
+  _themeBuilderOpen = true;
+  setTimeout(() => {
+    const el = document.getElementById('tbBackground');
+    if (el) el.focus();
+  }, 20);
+}
+
+function closeThemeBuilder() {
+  const modal = document.getElementById('themeBuilderModal');
+  if (!modal || !_themeBuilderOpen) return;
+  modal.classList.remove('show');
+  _themeBuilderOpen = false;
+  const select = document.getElementById('chart-template-select');
+  if (select) select.value = state.chartTemplate;
+  restoreOverlayFocus();
+}
+
+function resetThemeBuilder() {
+  _setThemeBuilderValues(THEME_DEFAULT);
+}
+
+function applyCustomTheme() {
+  const value = (id) => {
+    const el = document.getElementById(id);
+    return el ? String(el.value || '').trim() : '';
+  };
+  const colors = [];
+  for (let i = 1; i <= 5; i++) colors.push(value('tbColor' + i));
+  const custom = {
+    base: 'editorial',
+    label: '自定义模板',
+    background: { color: value('tbBackground') },
+    palette: {
+      colors: colors,
+      sequential: [value('tbBackground'), colors[0], colors[1], colors[3]],
+    },
+    typography: {
+      font_family: value('tbFont') || THEME_DEFAULT.font,
+      title_align: value('tbTitleAlign') || 'left',
+    },
+    axis: { grid_line: value('tbGrid') },
+    tooltip: {
+      background: value('tbTooltipBg'),
+      border: value('tbTooltipBorder'),
+    },
+  };
+  state.customChartTemplate = custom;
+  state.chartTemplate = 'custom';
+  try {
+    localStorage.setItem('dvs_custom_template', JSON.stringify(custom));
+    localStorage.setItem('dvs_chart_template', 'custom');
+  } catch (e) {}
+  const select = document.getElementById('chart-template-select');
+  if (select) select.value = 'custom';
+  closeThemeBuilder();
+  window.app.showToast('自定义模板已应用，新生成/优化的图表生效', 'success');
+}
+
 function selectChartTemplate(value) {
-  const allowed = ['business', 'editorial', 'vibrant', 'dark'];
-  state.chartTemplate = allowed.indexOf(value) >= 0 ? value : 'editorial';
+  if (value === 'custom') {
+    openThemeBuilder();
+    return;
+  }
+  state.chartTemplate = CHART_TEMPLATE_KEYS.indexOf(value) >= 0 ? value : 'editorial';
   const el = document.getElementById('chart-template-select');
   if (el) el.value = state.chartTemplate;
   try { localStorage.setItem('dvs_chart_template', state.chartTemplate); } catch (e) {}
@@ -272,8 +382,15 @@ function selectChartTemplate(value) {
 
 (function initChartTemplate() {
   try {
+    const savedCustom = localStorage.getItem('dvs_custom_template');
+    if (savedCustom) {
+      const parsed = JSON.parse(savedCustom);
+      if (parsed && typeof parsed === 'object') state.customChartTemplate = parsed;
+    }
     const saved = localStorage.getItem('dvs_chart_template');
-    if (saved && ['business', 'editorial', 'vibrant', 'dark'].indexOf(saved) >= 0) {
+    if (saved === 'custom' && state.customChartTemplate) {
+      state.chartTemplate = 'custom';
+    } else if (saved && CHART_TEMPLATE_KEYS.indexOf(saved) >= 0) {
       state.chartTemplate = saved;
     }
   } catch (e) {}
@@ -289,7 +406,11 @@ function _chartConfigPayload() {
       if (parsed && typeof parsed === 'object') cfg = parsed;
     } catch (e) {}
   }
-  cfg.template = state.chartTemplate || 'editorial';
+  cfg.template = (
+    state.chartTemplate === 'custom' && state.customChartTemplate
+      ? state.customChartTemplate
+      : (state.chartTemplate || 'editorial')
+  );
   return JSON.stringify(cfg);
 }
 

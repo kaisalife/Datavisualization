@@ -53,7 +53,7 @@ def _reference_docs_for_attempt(retriever, plan: dict, attempt: int) -> str:
     return retrieve_reference_docs(retriever, plan)
 
 
-def _template_from_user_config(user_config: str) -> str:
+def _template_from_user_config(user_config: str) -> str | dict:
     """从用户 chart config JSON 取视觉模板；非法/缺省回退 business。"""
     return template_from_config(user_config, "business")
 

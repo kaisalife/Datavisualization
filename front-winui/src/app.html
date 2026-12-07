@@ -152,6 +152,10 @@
                 <option value="editorial" selected>雅致报告</option>
                 <option value="vibrant">鲜明活力</option>
                 <option value="dark">深色科技</option>
+                <option value="consulting">咨询极简</option>
+                <option value="ocean">海雾青</option>
+                <option value="forest">森野绿</option>
+                <option value="custom">自定义…</option>
               </select>
             </div>
             <span>Enter 发送 · Shift+Enter 换行 · / 命令 · 拖入文件 / Ctrl+V 截图</span>
@@ -428,6 +432,52 @@
     <div class="confirm-actions">
       <button type="button" class="btn btn-ghost" id="confirmCancelBtn" onclick="cancelConfirm()">取消</button>
       <button type="button" class="btn btn-danger" id="confirmOkBtn" onclick="acceptConfirm()">确定</button>
+    </div>
+  </div>
+</div>
+
+<div class="settings-modal theme-builder-modal" id="themeBuilderModal" onclick="if(event.target===this)closeThemeBuilder()">
+  <div class="settings-modal-inner theme-builder-inner" role="dialog" aria-modal="true" aria-labelledby="themeBuilderTitle" onclick="event.stopPropagation()">
+    <div class="settings-header">
+      <div class="settings-title" id="themeBuilderTitle">自定义图表模板</div>
+      <button class="modal-close" type="button" onclick="closeThemeBuilder()" data-tip="关闭（Esc）" aria-label="关闭自定义模板">×</button>
+    </div>
+    <div class="theme-builder-body">
+      <div class="theme-builder-grid">
+        <label class="theme-field">背景色<input type="color" id="tbBackground" value="#FAF8F4"></label>
+        <label class="theme-field">标题对齐
+          <select class="form-select" id="tbTitleAlign">
+            <option value="left">左对齐</option>
+            <option value="center">居中</option>
+          </select>
+        </label>
+        <label class="theme-field">字体
+          <select class="form-select" id="tbFont">
+            <option value="Microsoft YaHei, PingFang SC, Hiragino Sans GB, Noto Sans CJK SC, sans-serif">微软雅黑</option>
+            <option value="SimSun, Songti SC, serif">宋体</option>
+            <option value="'Noto Serif CJK SC', 'Source Han Serif SC', serif">思源宋体</option>
+            <option value="'Noto Sans CJK SC', 'Source Han Sans SC', sans-serif">思源黑体</option>
+          </select>
+        </label>
+        <label class="theme-field">网格线<input type="color" id="tbGrid" value="#E8E1D7"></label>
+      </div>
+      <div class="theme-builder-section-title">主色板（前 5 个颜色）</div>
+      <div class="theme-builder-palette">
+        <input type="color" id="tbColor1" value="#1F4E5F" aria-label="主色 1">
+        <input type="color" id="tbColor2" value="#C26D4B" aria-label="主色 2">
+        <input type="color" id="tbColor3" value="#7A9A7E" aria-label="主色 3">
+        <input type="color" id="tbColor4" value="#C9A227" aria-label="主色 4">
+        <input type="color" id="tbColor5" value="#546A7B" aria-label="主色 5">
+      </div>
+      <div class="theme-builder-grid">
+        <label class="theme-field">Tooltip 背景<input type="color" id="tbTooltipBg" value="#FFFFFF"></label>
+        <label class="theme-field">Tooltip 边框<input type="color" id="tbTooltipBorder" value="#E5E0D8"></label>
+      </div>
+      <div class="settings-tip"><span class="settings-tip-icon">ⓘ</span>自定义模板只影响新生成或重新优化的图表；未修改的项沿用当前预设。</div>
+    </div>
+    <div class="settings-footer">
+      <button type="button" class="btn btn-ghost" onclick="resetThemeBuilder()">恢复默认</button>
+      <button type="button" class="btn btn-primary" onclick="applyCustomTheme()">应用自定义模板</button>
     </div>
   </div>
 </div>

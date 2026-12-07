@@ -36,7 +36,8 @@ const state = {
   viewerChart: null,      // 当前全屏查看的图表（查看器「优化」按钮用）
   backendUrl: '',
   config: null,
-  chartTemplate: 'editorial', // 图表视觉模板：business/editorial/vibrant/dark
+  chartTemplate: 'editorial', // 图表视觉模板：preset key 或 custom
+  customChartTemplate: null,   // 组件化自定义模板（背景/色板/字体/轴/tooltip）
   conversationId: null,   // 当前对话 ID（资产面板按它加载）
   assets: [],             // 当前对话图表资产 [{chart_id,title,version,...}]
   assetsLoading: false,
