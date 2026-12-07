@@ -10,7 +10,22 @@ from pathlib import Path
 
 import pytest
 from pyecharts import options as opts
-from pyecharts.charts import Bar, Boxplot, Grid, Line, Pie, Scatter, TreeMap
+from pyecharts.charts import (
+    Bar,
+    Boxplot,
+    Funnel,
+    Gauge,
+    Graph,
+    Grid,
+    Line,
+    Pie,
+    Radar,
+    Sankey,
+    Scatter,
+    Sunburst,
+    TreeMap,
+    WordCloud,
+)
 
 from service.pipeline.chart_polish import PALETTE, polish_chart, polish_options
 from service.pipeline.chart_sandbox import execute_chart_code
@@ -1002,6 +1017,77 @@ def test_dark_template_sets_dark_canvas_and_light_labels():
     tooltip = _dict(chart.options["tooltip"])
     assert tooltip["backgroundColor"] == "#1E293B"
     assert _label(chart.options["series"][0])["color"] == TONE_DARK["data_label"]
+
+
+def test_type_specific_styles_cover_radar_gauge_funnel():
+    radar = (
+        Radar()
+        .add_schema(
+            schema=[
+                opts.RadarIndicatorItem(name="性能", max_=100),
+                opts.RadarIndicatorItem(name="稳定", max_=100),
+            ]
+        )
+        .add("方案A", [[80, 72]])
+    )
+    polish_options(radar.options, width=900, template="editorial")
+    radar_series = radar.options["series"][0]
+    assert _dict(radar_series["lineStyle"])["show"] is True
+    assert _dict(radar_series["lineStyle"])["width"] == 2
+    assert _dict(radar_series["areaStyle"])["opacity"] == 0.12
+    radar_axis = _dict(radar.options["radar"][0])
+    assert radar_axis["shape"] == "polygon"
+    assert radar_axis["splitNumber"] == 4
+    assert _dict(_dict(radar_axis["name"])["textStyle"])["color"] == "#6B6258"
+
+    gauge = Gauge().add("", [("完成率", 96)])
+    polish_options(gauge.options, width=900, template="dark")
+    gauge_series = gauge.options["series"][0]
+    progress = _dict(gauge_series["progress"])
+    assert progress["show"] is True
+    assert progress["roundCap"] is True
+    assert progress["width"] == 10
+    assert _dict(gauge_series["detail"])["color"] == TONE_DARK["title"]
+    assert _dict(_dict(gauge_series["axisLine"])["lineStyle"])["color"] == "#1E293B"
+
+    funnel = Funnel().add("", [["访问", 100], ["支付", 60]], sort_="none")
+    polish_options(funnel.options, width=900, template="editorial")
+    funnel_series = funnel.options["series"][0]
+    assert funnel_series["gap"] == 2
+    assert funnel_series["minSize"] == "12%"
+    assert _dict(funnel_series["itemStyle"])["borderWidth"] == 2
+    assert _dict(funnel_series["label"])["position"] == "inside"
+
+
+def test_type_specific_styles_cover_network_sunburst_wordcloud():
+    sankey = Sankey().add(
+        "",
+        nodes=[{"name": "访问"}, {"name": "支付"}],
+        links=[{"source": "访问", "target": "支付", "value": 10}],
+    )
+    polish_options(sankey.options, width=900, template="editorial")
+    sankey_series = sankey.options["series"][0]
+    assert sankey_series["nodeWidth"] == 16
+    assert _dict(sankey_series["lineStyle"])["opacity"] == 0.28
+
+    graph = Graph().add(
+        "",
+        nodes=[{"name": "A"}, {"name": "B"}],
+        links=[{"source": "A", "target": "B"}],
+    )
+    polish_options(graph.options, width=900, template="editorial")
+    assert _dict(graph.options["series"][0]["lineStyle"])["opacity"] == 0.35
+
+    sunburst = Sunburst().add(
+        "", [{"name": "部门", "children": [{"name": "费用", "value": 10}]}]
+    )
+    polish_options(sunburst.options, width=900, template="editorial")
+    assert _dict(sunburst.options["series"][0]["itemStyle"])["borderWidth"] == 2
+
+    wordcloud = WordCloud().add("", [("服务", 10), ("质量", 6)])
+    polish_options(wordcloud.options, width=900, template="editorial")
+    text_style = _dict(wordcloud.options["series"][0]["textStyle"])
+    assert "Microsoft YaHei" in _dict(text_style["normal"])["fontFamily"]
 
 
 def test_sandbox_render_applies_template_env(tmp_path: Path):

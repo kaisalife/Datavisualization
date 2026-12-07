@@ -1581,6 +1581,13 @@ def _ensure_image_export_toolbox(options: dict[str, Any]) -> None:
     }
 
 
+def _set_default_if(target: dict[str, Any], key: str, default: Any, value: Any) -> None:
+    """字段仍是 pyecharts 默认值时改成模板值；用户改成别的值则保留。"""
+    current = target.get(key)
+    if current is None or current == default:
+        target[key] = value
+
+
 def _apply_template(
     options: dict[str, Any],
     template,
@@ -1659,6 +1666,219 @@ def _apply_template(
                 item_style = _ensure_dict(series, "itemStyle")
                 if item_style is not None:
                     _set_missing(item_style, "borderRadius", 4)
+
+
+def _polish_type_specific(options: dict[str, Any], *, dark: bool, template) -> None:
+    """按图表类型补足“模板感”：雷达、仪表盘、漏斗、桑基、关系图等。
+
+    只补缺失项，用户显式写的线宽/颜色/标签位置保留。放在模板层之后执行，
+    因此能拿到最终调色板/背景色。
+    """
+    tone = template.dark_tones if dark else template.light_tones
+    palette = list(template.palette)
+    accent = palette[0] if palette else "#4E79A7"
+
+    for series in _series(options):
+        series_type = str(series.get("type") or "").lower()
+
+        if series_type == "radar":
+            line_style = _ensure_dict(series, "lineStyle")
+            if line_style is not None:
+                _set_default_if(line_style, "show", False, True)
+                _set_missing(line_style, "width", 2)
+                _set_missing(line_style, "opacity", 0.9)
+            area_style = _ensure_dict(series, "areaStyle")
+            if area_style is not None:
+                _set_default_if(area_style, "opacity", 0, 0.12)
+            _set_missing(series, "symbolSize", 5)
+            label = _ensure_dict(series, "label")
+            if label is not None:
+                _set_default_if(label, "show", True, False)
+
+        elif series_type == "gauge":
+            progress = _ensure_dict(series, "progress")
+            if progress is not None:
+                _set_default_if(progress, "show", False, True)
+                _set_default_if(progress, "roundCap", False, True)
+                _set_missing(progress, "width", 10)
+                item_style = _ensure_dict(progress, "itemStyle")
+                if item_style is not None:
+                    _set_missing(item_style, "color", accent)
+            axis_line = _ensure_dict(series, "axisLine")
+            if axis_line is not None:
+                line_style = _ensure_dict(axis_line, "lineStyle")
+                if line_style is not None:
+                    _set_missing(line_style, "width", 12)
+                    _set_missing(line_style, "color", template.grid_line)
+            pointer = _ensure_dict(series, "pointer")
+            if pointer is not None:
+                _set_default_if(pointer, "width", 8, 5)
+                _set_default_if(pointer, "length", "80%", "62%")
+                item_style = _ensure_dict(pointer, "itemStyle")
+                if item_style is not None:
+                    _set_missing(item_style, "color", accent)
+            anchor = _ensure_dict(series, "anchor")
+            if anchor is not None:
+                _set_missing(anchor, "show", True)
+                _set_missing(anchor, "size", 10)
+                item_style = _ensure_dict(anchor, "itemStyle")
+                if item_style is not None:
+                    _set_missing(item_style, "color", accent)
+                    _set_missing(item_style, "borderColor", template.background)
+            detail = _ensure_dict(series, "detail")
+            if detail is not None:
+                _set_default_if(detail, "color", "#464646", tone["title"])
+                _set_default_if(detail, "fontSize", 15, 26)
+                _set_default_if(detail, "fontWeight", "normal", 700)
+            title = _ensure_dict(series, "title")
+            if title is not None:
+                _set_default_if(title, "color", "#464646", tone["subtitle"])
+            axis_label = _ensure_dict(series, "axisLabel")
+            if axis_label is not None:
+                _set_missing(axis_label, "color", tone["axis_label"])
+                _set_missing(axis_label, "distance", 16)
+            split_line = _ensure_dict(series, "splitLine")
+            if split_line is not None:
+                line_style = _ensure_dict(split_line, "lineStyle")
+                if line_style is not None:
+                    _set_missing(line_style, "color", template.grid_line)
+
+        elif series_type == "funnel":
+            _set_default_if(series, "gap", 0, 2)
+            _set_default_if(series, "minSize", "0%", "12%")
+            _set_default_if(series, "maxSize", "100%", "92%")
+            item_style = _ensure_dict(series, "itemStyle")
+            if item_style is not None:
+                _set_missing(item_style, "borderColor", template.background)
+                _set_missing(item_style, "borderWidth", 2)
+            label = _ensure_dict(series, "label")
+            if label is not None:
+                _set_default_if(label, "position", None, "inside")
+            label_line = _ensure_dict(series, "labelLine")
+            if label_line is not None:
+                _set_default_if(label_line, "show", True, False)
+
+        elif series_type == "sankey":
+            _set_default_if(series, "nodeWidth", 20, 16)
+            _set_default_if(series, "nodeGap", 8, 12)
+            line_style = _ensure_dict(series, "lineStyle")
+            if line_style is not None:
+                _set_missing(line_style, "opacity", 0.28)
+                _set_missing(line_style, "curveness", 0.5)
+            label = _ensure_dict(series, "label")
+            if label is not None:
+                _set_missing(label, "color", tone["axis_label"])
+
+        elif series_type == "graph":
+            line_style = _ensure_dict(series, "lineStyle")
+            if line_style is not None:
+                _set_default_if(line_style, "show", False, True)
+                _set_missing(line_style, "width", 1.2)
+                _set_missing(line_style, "opacity", 0.35)
+                _set_missing(line_style, "curveness", 0.12)
+            label = _ensure_dict(series, "label")
+            if label is not None:
+                _set_missing(label, "color", tone["axis_label"])
+
+        elif series_type == "parallel":
+            line_style = _ensure_dict(series, "lineStyle")
+            if line_style is not None:
+                _set_default_if(line_style, "show", False, True)
+                _set_missing(line_style, "width", 1.5)
+                _set_missing(line_style, "opacity", 0.4)
+
+        elif series_type == "pie":
+            item_style = _ensure_dict(series, "itemStyle")
+            if item_style is not None:
+                _set_missing(item_style, "borderColor", template.background)
+                _set_missing(item_style, "borderWidth", 2)
+                _set_missing(item_style, "borderRadius", 4)
+            label_line = _ensure_dict(series, "labelLine")
+            if label_line is not None:
+                _set_missing(label_line, "length", 12)
+                _set_missing(label_line, "length2", 10)
+
+        elif series_type == "heatmap":
+            item_style = _ensure_dict(series, "itemStyle")
+            if item_style is not None:
+                _set_missing(item_style, "borderColor", template.background)
+                _set_missing(item_style, "borderWidth", 2)
+                _set_missing(item_style, "borderRadius", 4)
+
+        elif series_type == "sunburst":
+            item_style = _ensure_dict(series, "itemStyle")
+            if item_style is not None:
+                _set_missing(item_style, "borderColor", template.background)
+                _set_missing(item_style, "borderWidth", 2)
+                _set_missing(item_style, "borderRadius", 4)
+            label = _ensure_dict(series, "label")
+            if label is not None:
+                _set_missing(label, "color", tone["title"])
+                _set_missing(label, "fontSize", 11)
+
+        elif series_type == "wordcloud":
+            text_style = _ensure_dict(series, "textStyle")
+            if text_style is not None:
+                normal = _ensure_dict(text_style, "normal")
+                if normal is not None:
+                    _set_missing(normal, "fontFamily", FONT_FAMILY)
+                emphasis = _ensure_dict(text_style, "emphasis")
+                if emphasis is not None:
+                    _set_missing(emphasis, "shadowBlur", 8)
+                    _set_missing(emphasis, "shadowColor", tone["data_label"])
+
+        elif series_type == "themeriver":
+            label = _ensure_dict(series, "label")
+            if label is not None:
+                _set_missing(label, "color", tone["axis_label"])
+            item_style = _ensure_dict(series, "itemStyle")
+            if item_style is not None:
+                _set_missing(item_style, "opacity", 0.75)
+
+        elif series_type == "map":
+            item_style = _ensure_dict(series, "itemStyle")
+            if item_style is not None:
+                _set_missing(item_style, "borderColor", template.background)
+                _set_missing(item_style, "borderWidth", 0.8)
+            label = _ensure_dict(series, "label")
+            if label is not None:
+                _set_missing(label, "show", False)
+            emphasis = _ensure_dict(series, "emphasis")
+            if emphasis is not None:
+                emphasis_label = _ensure_dict(emphasis, "label")
+                if emphasis_label is not None:
+                    _set_missing(emphasis_label, "show", True)
+                    _set_missing(emphasis_label, "color", tone["title"])
+
+    # Radar 坐标系：多边形 + 轻量分层
+    for radar in _iter_dicts(options.get("radar")):
+        _set_missing(radar, "shape", "polygon")
+        _set_missing(radar, "splitNumber", 4)
+        name_style = _ensure_dict(radar, "name")
+        if name_style is not None:
+            text_style = _ensure_dict(name_style, "textStyle")
+            if text_style is not None:
+                _set_missing(text_style, "color", tone["axis_label"])
+                _set_missing(text_style, "fontFamily", FONT_FAMILY)
+        split_line = _ensure_dict(radar, "splitLine")
+        if split_line is not None:
+            line_style = _ensure_dict(split_line, "lineStyle")
+            if line_style is not None:
+                _set_missing(line_style, "color", template.grid_line)
+        split_area = _ensure_dict(radar, "splitArea")
+        if split_area is not None:
+            area_style = _ensure_dict(split_area, "areaStyle")
+            if area_style is not None:
+                _set_missing(
+                    area_style,
+                    "color",
+                    ["rgba(255,255,255,0)", "rgba(127,127,127,0.045)"],
+                )
+        axis_line = _ensure_dict(radar, "axisLine")
+        if axis_line is not None:
+            line_style = _ensure_dict(axis_line, "lineStyle")
+            if line_style is not None:
+                _set_missing(line_style, "color", template.axis_line)
 
 
 def _polish_options_impl(
@@ -1747,6 +1967,7 @@ def _polish_options_impl(
         allow_palette=not explicit_color,
         allow_background=not explicit_background,
     )
+    _polish_type_specific(options, dark=dark, template=template_obj)
 
     original.clear()
     original.update(options)

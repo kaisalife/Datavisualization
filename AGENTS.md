@@ -465,6 +465,11 @@ $env:BACKEND_URL="http://localhost:5000"
   `CHART_TEMPLATE` 环境变量生效；优化/重渲染从资产 `template` 继承，优化请求的
   `config` 可覆盖。`CHART_TEMPLATE` 环境变量是 API 调用的缺省入口；前端选择存
   `localStorage('dvs_chart_template')`，重启后保持
+- **类型专属样式**：`_polish_type_specific` 覆盖 Radar（polygon + 线/填充）、Gauge
+  （progress/pointer/detail/anchor）、Funnel（gap/内标签）、Sankey/Graph/Parallel（连线
+  可见度）、Pie/Heatmap/Sunburst（描边圆角）、WordCloud（字体/阴影）、Map（描边/悬浮）、
+  ThemeRiver（标签/透明度）。pyecharts 默认值用 `_set_default_if(default, new)` 修正，
+  用户改成非默认值时保留；不要在 prompt 里重复写这些细部。
 - `business` 模板使用 Tableau 10 调色板（`set_colors` 显式配置优先）；其他模板有各自调色板；
   中文无衬线字体；标题居中 + 2% 顶距（editorial 左对齐）；
   超长标题限制 `textStyle.width` + `overflow="break"`，`grid.top` 按实际标题/副标题行数预留
