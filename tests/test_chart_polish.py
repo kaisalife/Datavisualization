@@ -1029,6 +1029,37 @@ def test_custom_template_components_assemble_from_dict():
     assert _dict(radar_series["areaStyle"])["opacity"] == 0.3
 
 
+def test_custom_type_options_reach_network_pie_and_wordcloud():
+    custom = {
+        "base": "business",
+        "type_options": {
+            "sankey": {"node_width": 24, "link_opacity": 0.55},
+            "pie": {"border_width": 5, "border_radius": 9},
+            "wordcloud": {"shadow_blur": 16},
+        },
+    }
+    sankey = Sankey().add(
+        "",
+        nodes=[{"name": "A"}, {"name": "B"}],
+        links=[{"source": "A", "target": "B", "value": 10}],
+    )
+    polish_options(sankey.options, width=900, template=custom)
+    sankey_series = sankey.options["series"][0]
+    assert sankey_series["nodeWidth"] == 24
+    assert _dict(sankey_series["lineStyle"])["opacity"] == 0.55
+
+    pie = Pie().add("", [["A", 10], ["B", 6]])
+    polish_options(pie.options, width=900, template=custom)
+    pie_style = _dict(pie.options["series"][0]["itemStyle"])
+    assert pie_style["borderWidth"] == 5
+    assert pie_style["borderRadius"] == 9
+
+    wordcloud = WordCloud().add("", [("服务", 10)])
+    polish_options(wordcloud.options, width=900, template=custom)
+    text_style = _dict(wordcloud.options["series"][0]["textStyle"])
+    assert _dict(text_style["emphasis"])["shadowBlur"] == 16
+
+
 def test_editorial_template_applies_background_palette_and_left_title():
     chart = (
         Bar()

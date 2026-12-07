@@ -278,6 +278,11 @@ const THEME_DEFAULT = {
     radar: { line_width: 2, area_opacity: 0.12, shape: 'polygon' },
     gauge: { progress_width: 10, pointer_width: 5 },
     funnel: { gap: 2, label_position: 'inside' },
+    sankey: { node_width: 16, node_gap: 12, link_opacity: 0.28 },
+    graph: { link_opacity: 0.35, curveness: 0.12 },
+    pie: { border_width: 2, border_radius: 4 },
+    wordcloud: { shadow_blur: 8 },
+    heatmap: { border_width: 2, border_radius: 4 },
   },
 };
 
@@ -308,6 +313,19 @@ function _setThemeBuilderValues(custom) {
   set('tbGaugePointer', gauge.pointer_width != null ? gauge.pointer_width : THEME_DEFAULT.typeOptions.gauge.pointer_width);
   set('tbFunnelGap', funnel.gap != null ? funnel.gap : THEME_DEFAULT.typeOptions.funnel.gap);
   set('tbFunnelLabel', funnel.label_position || THEME_DEFAULT.typeOptions.funnel.label_position);
+  const sankey = typeOptions.sankey || {};
+  const graph = typeOptions.graph || {};
+  const pie = typeOptions.pie || {};
+  const wordcloud = typeOptions.wordcloud || {};
+  const heatmap = typeOptions.heatmap || {};
+  set('tbSankeyNode', sankey.node_width != null ? sankey.node_width : THEME_DEFAULT.typeOptions.sankey.node_width);
+  set('tbSankeyOpacity', sankey.link_opacity != null ? sankey.link_opacity : THEME_DEFAULT.typeOptions.sankey.link_opacity);
+  set('tbGraphOpacity', graph.link_opacity != null ? graph.link_opacity : THEME_DEFAULT.typeOptions.graph.link_opacity);
+  set('tbGraphCurveness', graph.curveness != null ? graph.curveness : THEME_DEFAULT.typeOptions.graph.curveness);
+  set('tbPieBorder', pie.border_width != null ? pie.border_width : THEME_DEFAULT.typeOptions.pie.border_width);
+  set('tbPieRadius', pie.border_radius != null ? pie.border_radius : THEME_DEFAULT.typeOptions.pie.border_radius);
+  set('tbWordShadow', wordcloud.shadow_blur != null ? wordcloud.shadow_blur : THEME_DEFAULT.typeOptions.wordcloud.shadow_blur);
+  set('tbHeatmapBorder', heatmap.border_width != null ? heatmap.border_width : THEME_DEFAULT.typeOptions.heatmap.border_width);
 }
 
 function openThemeBuilder() {
@@ -390,6 +408,24 @@ function applyCustomTheme() {
       funnel: {
         gap: num('tbFunnelGap', 2),
         label_position: value('tbFunnelLabel') || 'inside',
+      },
+      sankey: {
+        node_width: num('tbSankeyNode', 16),
+        link_opacity: num('tbSankeyOpacity', 0.28),
+      },
+      graph: {
+        link_opacity: num('tbGraphOpacity', 0.35),
+        curveness: num('tbGraphCurveness', 0.12),
+      },
+      pie: {
+        border_width: num('tbPieBorder', 2),
+        border_radius: num('tbPieRadius', 4),
+      },
+      wordcloud: {
+        shadow_blur: num('tbWordShadow', 8),
+      },
+      heatmap: {
+        border_width: num('tbHeatmapBorder', 2),
       },
     },
   };
