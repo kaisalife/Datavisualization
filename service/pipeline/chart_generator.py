@@ -21,6 +21,7 @@ from service.observability import get_logger
 from service.pipeline import generation_validation as gv
 from service.pipeline.chart_rag import retrieve_reference_docs
 from service.pipeline.chart_sandbox import _RENDER_HEADER, execute_chart_code  # noqa: F401  向后兼容旧 import
+from service.pipeline.chart_theme import template_from_config
 from service.runtime.utils import extract_code_from_response
 from service.skills import get_skill_registry
 
@@ -50,6 +51,11 @@ def _reference_docs_for_attempt(retriever, plan: dict, attempt: int) -> str:
     if attempt == 0 and mode == "on_demand":
         return ""
     return retrieve_reference_docs(retriever, plan)
+
+
+def _template_from_user_config(user_config: str) -> str:
+    """从用户 chart config JSON 取视觉模板；非法/缺省回退 business。"""
+    return template_from_config(user_config, "business")
 
 
 def _build_series_hint(series_id: str, df_preview: str = "") -> str:
@@ -159,7 +165,8 @@ async def generate_single_chart(
     """
     plan_id = plan_get(plan, "plan_id", "unknown")
     plan_name = plan_get(plan, "plan_name", "Unknown Plan")
-    logger.info("开始执行计划", plan_id=plan_id, plan_name=plan_name)
+    template = _template_from_user_config(user_config)
+    logger.info("开始执行计划", plan_id=plan_id, plan_name=plan_name, template=template)
 
     plans_folder = output_folder / "plans"
     code_folder = output_folder / "code"
@@ -257,6 +264,7 @@ async def generate_single_chart(
             body,
             charts_folder=charts_folder,
             plan_id=plan_id,
+            template=template,
         )
 
         if result.success:
@@ -289,6 +297,7 @@ async def generate_single_chart(
                         chart_path=result.chart_path,
                         code_path=code_path,
                         data_path=str(series.data_path) if series is not None else "",
+                        extra={"template": template},
                     )
                 except Exception as asset_err:
                     logger.warning("图表资产登记失败", plan_id=plan_id, error=str(asset_err))

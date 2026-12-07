@@ -456,7 +456,17 @@ $env:BACKEND_URL="http://localhost:5000"
 统一润色 `chart.options`，只补缺失项/修正明显不合理的默认值，不覆盖用户合理的显式配色与
 自定义 tooltip；对会直接造成重叠/裁切的标签方位、轴名位置做确定性纠正。规则：
 
-- 统一 Tableau 10 调色板（`set_colors` 显式配置优先）；中文无衬线字体；标题居中 + 2% 顶距；
+- **视觉模板**：`chart_theme.CHART_TEMPLATES` 定义 `business`（商务蓝，后端默认）、
+  `editorial`（雅致报告，前端默认）、`vibrant`（鲜明活力）、`dark`（深色科技）；
+  每套含调色板、背景、文字 token、轴线/网格/tooltip 色。`polish_options(..., template=...)`
+  用 ContextVar 设当前模板，`tone_for()`/`palette_for()` 自动取模板值；用户显式
+  `set_colors`/`backgroundColor` 不被覆盖。前端输入区模板选择器把
+  `{"template": "..."}` 放进 `config`，经 `generate_single_chart` → 沙箱
+  `CHART_TEMPLATE` 环境变量生效；优化/重渲染从资产 `template` 继承，优化请求的
+  `config` 可覆盖。`CHART_TEMPLATE` 环境变量是 API 调用的缺省入口；前端选择存
+  `localStorage('dvs_chart_template')`，重启后保持
+- `business` 模板使用 Tableau 10 调色板（`set_colors` 显式配置优先）；其他模板有各自调色板；
+  中文无衬线字体；标题居中 + 2% 顶距（editorial 左对齐）；
   超长标题限制 `textStyle.width` + `overflow="break"`，`grid.top` 按实际标题/副标题行数预留
 - 所有图表默认补「保存为图片」toolbox（只保留 `saveAsImage`，`pixelRatio=2`，文件名取标题并清洗）；
   显式 `toolbox` 配置优先。查看器 iframe 必须带 `allow-downloads`，否则 WebView2 的 sandbox

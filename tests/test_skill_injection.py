@@ -39,7 +39,7 @@ def _series(tmp_path: Path, *, rows: int = 1500, axis_kind: str = "time_series")
     )
 
 
-def _fake_execute(body, *, charts_folder: Path, plan_id: str):
+def _fake_execute(body, *, charts_folder: Path, plan_id: str, template: str = "business"):
     charts_folder.mkdir(parents=True, exist_ok=True)
     path = charts_folder / f"chart_{plan_id}.html"
     path.write_text(

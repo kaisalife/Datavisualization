@@ -147,6 +147,12 @@
               <button class="mode-chip" data-mode="chart" aria-pressed="false" onclick="selectMode(this,'chart')" data-tip="Chart：常规业务图表，突出对比与趋势">Chart</button>
               <button class="mode-chip" data-mode="scientific" aria-pressed="false" onclick="selectMode(this,'scientific')" data-tip="Scientific：科研风格分析，侧重分布与统计">Scientific</button>
               <button class="mode-chip" id="multi-table-chip" aria-pressed="false" onclick="toggleMultiTable()" data-tip="图片 / PDF / Office 内嵌图片含多张表时，全部抽取后分别出图" aria-label="多表抽取">多表抽取</button>
+              <select class="mode-select" id="chart-template-select" onchange="selectChartTemplate(this.value)" data-tip="图表视觉模板；只影响新生成/优化的图表" aria-label="图表视觉模板">
+                <option value="business">商务蓝</option>
+                <option value="editorial" selected>雅致报告</option>
+                <option value="vibrant">鲜明活力</option>
+                <option value="dark">深色科技</option>
+              </select>
             </div>
             <span>Enter 发送 · Shift+Enter 换行 · / 命令 · 拖入文件 / Ctrl+V 截图</span>
           </div>

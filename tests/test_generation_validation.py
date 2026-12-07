@@ -33,7 +33,7 @@ def _plan() -> dict:
 def _fake_execute_factory(
     *, ok: bool, html: str = "", error: str = "", data_stats: dict | None = None,
 ):
-    def _fake(body, *, charts_folder: Path, plan_id: str):
+    def _fake(body, *, charts_folder: Path, plan_id: str, template: str = "business"):
         if not ok:
             return SandboxResult(False, error, "", f"chart_{plan_id}.html")
         charts_folder.mkdir(parents=True, exist_ok=True)
@@ -79,6 +79,40 @@ async def test_generate_single_chart_writes_generation_result_on_success(
     saved = json.loads(artifact.read_text(encoding="utf-8"))
     assert saved["plan_id"] == "p1"
     assert saved["validation"]["ok"] is True
+
+
+@pytest.mark.asyncio
+async def test_generate_single_chart_passes_template_from_user_config(
+    tmp_path: Path, monkeypatch,
+):
+    captured = {}
+
+    def fake_exec(body, *, charts_folder: Path, plan_id: str, template: str = "business"):
+        captured["template"] = template
+        charts_folder.mkdir(parents=True, exist_ok=True)
+        path = charts_folder / f"chart_{plan_id}.html"
+        path.write_text(
+            "<html><body><div id='c'></div><script>echarts.init(c)</script></body></html>",
+            encoding="utf-8",
+        )
+        return SandboxResult(True, "ok", str(path), path.name)
+
+    monkeypatch.setattr(
+        "service.pipeline.chart_generator.execute_chart_code", fake_exec
+    )
+
+    success, _, _, error = await generate_single_chart(
+        chat=_FakeChat(),
+        plan=_plan(),
+        data_file_path="",
+        data_preview="",
+        output_folder=tmp_path / "out",
+        user_config='{"template": "dark"}',
+        max_retries=1,
+    )
+
+    assert success is True, error
+    assert captured["template"] == "dark"
 
 
 @pytest.mark.asyncio

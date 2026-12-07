@@ -302,7 +302,8 @@ class TestOptimizeSingleChart:
                 calls["errors"].append(True)
             return "chart.render('x.html')", []
 
-        def fake_exec(code_body, *, charts_folder, plan_id, timeout=60):
+        def fake_exec(code_body, *, charts_folder, plan_id, timeout=60, template="business"):
+            calls["template"] = template
             if ok:
                 plan_html = charts_folder / f"chart_{plan_id}_t.html"
                 plan_html.write_text("<html>echarts</html>", encoding="utf-8")
@@ -326,15 +327,17 @@ class TestOptimizeSingleChart:
     ):
         from service.pipeline.chart_optimizer import optimize_single_chart
 
-        self._patch_pipeline(monkeypatch, output_folder, ok=True)
+        calls = self._patch_pipeline(monkeypatch, output_folder, ok=True)
         ok, chart_path, code, new_plan_id, err = await optimize_single_chart(
             None, user_prompt="改标题", plan=dict(plan_file),
             original_code=original_code.read_text(encoding="utf-8"),
             chart_id="chart_p1.html",
             data_path=str(data_file), output_folder=output_folder,
+            template="editorial",
         )
 
         assert ok and err == ""
+        assert calls["template"] == "editorial"
         assert new_plan_id == "p1_opt1"  # 命名版本化
         assert Path(chart_path).is_file()
         # 原 success 代码不被覆盖（另有文件）
@@ -371,7 +374,7 @@ class TestOptimizeSingleChart:
         import service.pipeline.chart_optimizer as opt
         from service.pipeline.chart_optimizer import optimize_single_chart
 
-        def fake_exec(code_body, *, charts_folder, plan_id, timeout=60):
+        def fake_exec(code_body, *, charts_folder, plan_id, timeout=60, template="business"):
             return opt.SandboxResult(
                 success=False, output="安全检查失败: 禁止 os.system", chart_path="",
                 chart_filename="x.html",

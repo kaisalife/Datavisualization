@@ -114,6 +114,7 @@ async def optimize_single_chart(
     chart_id: str,
     data_path: str,
     output_folder: Path,
+    template: str = "business",
     engine=None,
     retriever=None,
     dataset_summary: str = "(未提供)",
@@ -182,7 +183,12 @@ async def optimize_single_chart(
         version += 1
         plan_id = f"{loop_id}_opt{version}"
         body = (read_code + "\n" + final_code) if read_code else final_code
-        result = execute_chart_code(body, charts_folder=charts_folder, plan_id=plan_id)
+        result = execute_chart_code(
+            body,
+            charts_folder=charts_folder,
+            plan_id=plan_id,
+            template=template,
+        )
         report = gv.runtime_report(
             ok=result.success, attempt=attempt,
             chart_path=result.chart_path,

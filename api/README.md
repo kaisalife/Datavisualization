@@ -74,7 +74,7 @@ api/
 | `db_config` | 条件 | JSON string | 数据库连接配置（非法 JSON / 不支持的 `type` / sqlite 缺 `database` 直接 `400`）；可选 `tables` 数组或 `query` 自定义 SQL |
 | `api_config` | 条件 | JSON string | 外部 API 数据源配置（缺 `url` 且无 `api_type` 直接 `400`） |
 | `user_prompt` | 可选 | string | 可视化需求描述 |
-| `config` | 可选 | string | 图表配置 JSON（宽高 / 主题 / 配色） |
+| `config` | 可选 | string | 图表配置 JSON；`{"template":"business|editorial|vibrant|dark"}` 选择视觉模板，显式配色/背景优先 |
 | `model_url` | 可选 | string | LLM 端点地址（默认走 `.env`） |
 | `model_type` | 可选 | string | 模型名 |
 | `model_api_key` | 可选 | string | 模型密钥（默认走 `.env`） |

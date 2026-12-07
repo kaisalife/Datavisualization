@@ -109,7 +109,13 @@ async def rerun_chart_code(chart_id: str, code: str, task_id=None) -> dict:
         f"（{asset.get('chart_type') or '?'}, 版本 {version}）"
     )
 
-    result = execute_chart_code(body, charts_folder=charts_folder, plan_id=plan_id)
+    template = str(asset.get("template") or "business")
+    result = execute_chart_code(
+        body,
+        charts_folder=charts_folder,
+        plan_id=plan_id,
+        template=template,
+    )
     if not result.success:
         _save_code(code_folder, plan_id, "failed", body)
         agent_logs.append(f"❌ 重渲染失败: {result.output[:300]}")
@@ -133,7 +139,7 @@ async def rerun_chart_code(chart_id: str, code: str, task_id=None) -> dict:
         data_path=data_path,
         origin_chart_id=asset["chart_id"],
         version=version,
-        extra={"rerun": "edited_code"},
+        extra={"rerun": "edited_code", "template": template},
     )
     agent_logs.append(
         f"✅ 重渲染完成: {Path(result.chart_path).name}（版本 {version}，原图保留）"

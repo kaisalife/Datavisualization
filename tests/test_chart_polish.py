@@ -14,7 +14,15 @@ from pyecharts.charts import Bar, Boxplot, Grid, Line, Pie, Scatter, TreeMap
 
 from service.pipeline.chart_polish import PALETTE, polish_chart, polish_options
 from service.pipeline.chart_sandbox import execute_chart_code
-from service.pipeline.chart_theme import DVS_PALETTE, TONE_DARK, TONE_LIGHT, tone_for
+from service.pipeline.chart_theme import (
+    CHART_TEMPLATES,
+    DVS_PALETTE,
+    TONE_DARK,
+    TONE_LIGHT,
+    get_template,
+    template_from_config,
+    tone_for,
+)
 
 pytestmark = pytest.mark.whitebox
 
@@ -931,3 +939,88 @@ def test_save_as_image_toolbox_is_idempotent_and_filename_is_safe():
     assert chart.options["toolbox"] == first
     save = _dict(chart.options["toolbox"])["feature"]["saveAsImage"]
     assert save["name"] == "2026_销售_趋势"
+
+
+def test_chart_templates_are_registered_and_parse_config():
+    assert set(CHART_TEMPLATES) == {"business", "editorial", "vibrant", "dark"}
+    for name in CHART_TEMPLATES:
+        template = get_template(name)
+        assert len(template.palette) >= 8
+        assert template.background.startswith("#")
+        assert set(template.light_tones) == set(TONE_LIGHT)
+        assert set(template.dark_tones) == set(TONE_DARK)
+    assert get_template("missing").key == "business"
+    assert template_from_config('{"template": "editorial"}') == "editorial"
+    assert template_from_config("not-json", fallback="vibrant") == "vibrant"
+    assert template_from_config(None, fallback="vibrant") == "vibrant"
+
+
+def test_editorial_template_applies_background_palette_and_left_title():
+    chart = (
+        Bar()
+        .add_xaxis(["北京", "上海", "广州"])
+        .add_yaxis("销售额", [1200, 1500, 900])
+        .set_global_opts(title_opts=opts.TitleOpts(title="各城市销售额"))
+    )
+    polish_options(chart.options, width=900, template="editorial")
+
+    assert chart.options["backgroundColor"] == "#FAF8F4"
+    assert chart.options["color"][:2] == ["#1F4E5F", "#C26D4B"]
+    title = _dict(chart.options["title"])
+    assert title["left"] == "3%"
+    tooltip = _dict(chart.options["tooltip"])
+    assert tooltip["backgroundColor"] == "#FFFFFF"
+    assert tooltip["borderColor"] == "#E5E0D8"
+
+
+def test_template_preserves_explicit_colors_and_background():
+    chart = (
+        Bar()
+        .add_xaxis(["A", "B"])
+        .add_yaxis("销售额", [1200, 1500])
+        .set_colors(["#111111"])
+        .set_global_opts(title_opts=opts.TitleOpts(title="显式配色"))
+    )
+    chart.options["backgroundColor"] = "#123456"
+    polish_options(chart.options, width=900, template="editorial")
+
+    assert chart.options["color"] == ["#111111"]
+    assert chart.options["backgroundColor"] == "#123456"
+
+
+def test_dark_template_sets_dark_canvas_and_light_labels():
+    chart = (
+        Bar()
+        .add_xaxis(["A", "B"])
+        .add_yaxis("销售额", [1200, 1500])
+        .set_global_opts(title_opts=opts.TitleOpts(title="深色模板"))
+    )
+    polish_options(chart.options, width=900, template="dark")
+
+    assert chart.options["backgroundColor"] == "#0B1220"
+    assert chart.options["color"][0] == "#60A5FA"
+    tooltip = _dict(chart.options["tooltip"])
+    assert tooltip["backgroundColor"] == "#1E293B"
+    assert _label(chart.options["series"][0])["color"] == TONE_DARK["data_label"]
+
+
+def test_sandbox_render_applies_template_env(tmp_path: Path):
+    code = """
+from pyecharts import options as opts
+from pyecharts.charts import Bar
+
+chart = (
+    Bar()
+    .add_xaxis(['北京', '上海', '广州'])
+    .add_yaxis('销售额', [1200, 1500, 900])
+    .set_global_opts(title_opts=opts.TitleOpts(title='模板渲染'))
+)
+chart.render()
+"""
+    result = execute_chart_code(
+        code, charts_folder=tmp_path, plan_id="template", template="editorial"
+    )
+    assert result.success, result.output
+    html = Path(result.chart_path).read_text(encoding="utf-8")
+    assert "#FAF8F4" in html
+    assert "#1F4E5F" in html

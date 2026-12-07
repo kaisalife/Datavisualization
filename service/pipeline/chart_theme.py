@@ -13,6 +13,10 @@
 """
 from __future__ import annotations
 
+import json
+from contextvars import ContextVar
+from dataclasses import dataclass
+
 # Tableau 10：色相区分度高，浅色/深色背景都能保持可读性
 DVS_PALETTE: tuple[str, ...] = (
     "#4E79A7",
@@ -90,6 +94,185 @@ TONE_DARK = _tone(
 )
 
 
+@dataclass(frozen=True)
+class ChartTemplate:
+    """一套完整的图表视觉模板。"""
+
+    key: str
+    label: str
+    palette: tuple[str, ...]
+    background: str
+    light_tones: dict[str, str]
+    dark_tones: dict[str, str]
+    grid_line: str
+    axis_line: str
+    tooltip_bg: str
+    tooltip_border: str
+    title_left: bool = False
+    dark: bool = False
+
+
+EDITORIAL_TONES = _tone(
+    title="#1B2A32",
+    subtitle="#6B6258",
+    legend_text="#5A554E",
+    axis_label="#6B6258",
+    axis_name="#3F4A4F",
+    data_label="#2F3A3F",
+    tooltip_text="#1F2937",
+    treemap_label="#1F2937",
+    treemap_label_border="rgba(255, 255, 255, 0.92)",
+    treemap_label_border_alt="rgba(15, 23, 42, 0.55)",
+)
+
+VIBRANT_TONES = _tone(
+    title="#0F172A",
+    subtitle="#64748B",
+    legend_text="#475569",
+    axis_label="#475569",
+    axis_name="#334155",
+    data_label="#0F172A",
+    tooltip_text="#0F172A",
+    treemap_label="#0F172A",
+    treemap_label_border="rgba(255, 255, 255, 0.92)",
+    treemap_label_border_alt="rgba(15, 23, 42, 0.55)",
+)
+
+CHART_TEMPLATES: dict[str, ChartTemplate] = {
+    "business": ChartTemplate(
+        key="business",
+        label="商务蓝",
+        palette=DVS_PALETTE,
+        background="#FFFFFF",
+        light_tones=TONE_LIGHT,
+        dark_tones=TONE_DARK,
+        grid_line="#EEF2F7",
+        axis_line="#CBD5E1",
+        tooltip_bg="#FFFFFF",
+        tooltip_border="#E2E8F0",
+    ),
+    "editorial": ChartTemplate(
+        key="editorial",
+        label="雅致报告",
+        palette=(
+            "#1F4E5F",
+            "#C26D4B",
+            "#7A9A7E",
+            "#C9A227",
+            "#546A7B",
+            "#B58B8B",
+            "#8A9A5B",
+            "#C8B6A6",
+            "#3B3B3B",
+            "#9A8C7A",
+        ),
+        background="#FAF8F4",
+        light_tones=EDITORIAL_TONES,
+        dark_tones=TONE_DARK,
+        grid_line="#E8E1D7",
+        axis_line="#B8AFA2",
+        tooltip_bg="#FFFFFF",
+        tooltip_border="#E5E0D8",
+        title_left=True,
+    ),
+    "vibrant": ChartTemplate(
+        key="vibrant",
+        label="鲜明活力",
+        palette=(
+            "#2563EB",
+            "#F97316",
+            "#14B8A6",
+            "#8B5CF6",
+            "#EF4444",
+            "#EAB308",
+            "#06B6D4",
+            "#EC4899",
+            "#22C55E",
+            "#64748B",
+        ),
+        background="#FFFFFF",
+        light_tones=VIBRANT_TONES,
+        dark_tones=TONE_DARK,
+        grid_line="#E2E8F0",
+        axis_line="#CBD5E1",
+        tooltip_bg="#FFFFFF",
+        tooltip_border="#E2E8F0",
+    ),
+    "dark": ChartTemplate(
+        key="dark",
+        label="深色科技",
+        palette=(
+            "#60A5FA",
+            "#F59E0B",
+            "#34D399",
+            "#F472B6",
+            "#A78BFA",
+            "#22D3EE",
+            "#FB7185",
+            "#FACC15",
+            "#4ADE80",
+            "#94A3B8",
+        ),
+        background="#0B1220",
+        light_tones=TONE_DARK,
+        dark_tones=TONE_DARK,
+        grid_line="#1E293B",
+        axis_line="#334155",
+        tooltip_bg="#1E293B",
+        tooltip_border="#334155",
+        dark=True,
+    ),
+}
+
+DEFAULT_TEMPLATE = "business"
+_ACTIVE_TEMPLATE: ContextVar[str] = ContextVar(
+    "dvs_chart_template", default=DEFAULT_TEMPLATE
+)
+
+
+def resolve_template_name(name: str | None = None) -> str:
+    """把外部传入的模板名归一成已注册 key；未知/空值回退默认。"""
+    key = str(name or "").strip().lower()
+    return key if key in CHART_TEMPLATES else DEFAULT_TEMPLATE
+
+
+def get_template(name: str | None = None) -> ChartTemplate:
+    """按名称取模板（未知回退 business）。"""
+    return CHART_TEMPLATES[resolve_template_name(name)]
+
+
+def template_from_config(value: str | None, fallback: str = "business") -> str:
+    """从 chart config JSON/字符串里取 template；非法值回退 fallback。"""
+    try:
+        data = json.loads(value) if value else {}
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return resolve_template_name(fallback)
+    if not isinstance(data, dict):
+        return resolve_template_name(fallback)
+    return resolve_template_name(str(data.get("template") or fallback))
+
+
+def active_template_name() -> str:
+    """当前 polish 上下文使用的模板 key（线程/任务隔离）。"""
+    return _ACTIVE_TEMPLATE.get()
+
+
+def set_active_template(name: str | None = None):
+    """设置当前 polish 模板，返回 token 供 reset。"""
+    return _ACTIVE_TEMPLATE.set(resolve_template_name(name))
+
+
+def reset_active_template(token) -> None:
+    """恢复 polish 前的模板上下文。"""
+    _ACTIVE_TEMPLATE.reset(token)
+
+
+def palette_for(name: str | None = None) -> tuple[str, ...]:
+    """当前/指定模板的调色板；不传 name 时取 polish 上下文模板。"""
+    return get_template(name or active_template_name()).palette
+
+
 def tone_for(dark: bool) -> dict[str, str]:
-    """按明暗取 token 套件（polish_options 统一入口）。"""
-    return TONE_DARK if dark else TONE_LIGHT
+    """按当前模板与明暗取文字 token（覆盖上方旧版单主题实现）。"""
+    template = get_template(active_template_name())
+    return template.dark_tones if dark else template.light_tones

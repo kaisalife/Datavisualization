@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import copy
 import math
+import os
 import re
 from typing import Any, Iterator
 
@@ -25,11 +26,23 @@ except ImportError:  # pragma: no cover - pyecharts 是运行期硬依赖
 try:
     from service.pipeline.chart_theme import DVS_FONT_FAMILY as FONT_FAMILY
     from service.pipeline.chart_theme import DVS_PALETTE as PALETTE
-    from service.pipeline.chart_theme import tone_for
+    from service.pipeline.chart_theme import (
+        get_template,
+        palette_for,
+        reset_active_template,
+        set_active_template,
+        tone_for,
+    )
 except ImportError:  # pragma: no cover - 沙箱双导入差异
     from .chart_theme import DVS_FONT_FAMILY as FONT_FAMILY  # type: ignore
     from .chart_theme import DVS_PALETTE as PALETTE  # type: ignore
-    from .chart_theme import tone_for  # type: ignore
+    from .chart_theme import (  # type: ignore
+        get_template,
+        palette_for,
+        reset_active_template,
+        set_active_template,
+        tone_for,
+    )
 
 # 坐标轴 / 数据标签的大数字统一加千分位；数值型之外的值原样返回
 _THOUSANDS_JS = (
@@ -1568,12 +1581,93 @@ def _ensure_image_export_toolbox(options: dict[str, Any]) -> None:
     }
 
 
-def polish_options(
+def _apply_template(
+    options: dict[str, Any],
+    template,
+    *,
+    dark: bool,
+    allow_palette: bool,
+    allow_background: bool,
+) -> None:
+    """模板最后一层：统一背景/调色板/文字层级/网格/tooltip。
+
+    前面各 polish 函数负责几何与尺度，这里只负责“看起来像哪套设计”。
+    用户显式 set_colors / 显式背景不覆盖。
+    """
+    tone = template.dark_tones if dark else template.light_tones
+    if allow_background:
+        options["backgroundColor"] = template.background
+    if allow_palette:
+        options["color"] = list(template.palette)
+
+    for title in _iter_dicts(options.get("title")):
+        if template.title_left:
+            title["left"] = "3%"
+            title["right"] = None
+            title["textAlign"] = "left"
+            sub_style = _ensure_dict(title, "subtextStyle")
+            if sub_style is not None:
+                sub_style["align"] = "left"
+
+    for legend in _iter_dicts(options.get("legend")):
+        _set_missing(legend, "itemWidth", 14)
+        _set_missing(legend, "itemHeight", 8)
+        _set_missing(legend, "itemGap", 14)
+
+    for axis in list(_iter_dicts(options.get("xAxis"))) + list(
+        _iter_dicts(options.get("yAxis"))
+    ):
+        axis_line = _ensure_dict(axis, "axisLine")
+        if axis_line is not None and axis_line.get("show") is not False:
+            line_style = _ensure_dict(axis_line, "lineStyle")
+            if line_style is not None:
+                _set_missing(line_style, "color", template.axis_line)
+        axis_tick = _ensure_dict(axis, "axisTick")
+        if axis_tick is not None and axis_tick.get("show") is not False:
+            tick_style = _ensure_dict(axis_tick, "lineStyle")
+            if tick_style is not None:
+                _set_missing(tick_style, "color", template.axis_line)
+        split_line = _ensure_dict(axis, "splitLine")
+        if split_line is not None and split_line.get("show") is not False:
+            line_style = _ensure_dict(split_line, "lineStyle")
+            if line_style is not None:
+                _set_missing(line_style, "color", template.grid_line)
+                _set_missing(line_style, "opacity", 0.9)
+
+    for tooltip in _iter_dicts(options.get("tooltip")):
+        _set_missing(tooltip, "backgroundColor", template.tooltip_bg)
+        _set_missing(tooltip, "borderColor", template.tooltip_border)
+        _set_missing(tooltip, "borderWidth", 1)
+        _set_missing(
+            tooltip,
+            "extraCssText",
+            "box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14); border-radius: 10px;",
+        )
+        text_style = _ensure_dict(tooltip, "textStyle")
+        if text_style is not None:
+            _set_missing(text_style, "color", tone["tooltip_text"])
+
+    for visual in _iter_dicts(options.get("visualMap")):
+        text_style = _ensure_dict(visual, "textStyle")
+        if text_style is not None:
+            _set_missing(text_style, "color", tone["axis_label"])
+
+    for series in _series(options):
+        if template.key in {"editorial", "vibrant"}:
+            series_type = str(series.get("type") or "").lower()
+            if series_type in {"bar", "boxplot"}:
+                item_style = _ensure_dict(series, "itemStyle")
+                if item_style is not None:
+                    _set_missing(item_style, "borderRadius", 4)
+
+
+def _polish_options_impl(
     options: dict[str, Any],
     *,
     width: int | float | str | None = None,
     height: int | float | str | None = None,
     dark: bool = False,
+    template_obj,
 ) -> dict[str, Any]:
     """对 pyecharts 的 options dict 做幂等的视觉润色。
 
@@ -1596,6 +1690,8 @@ def polish_options(
     # 直接改 opts 会让上一张图的颜色/位置泄漏到下一张图。这里先深拷贝，
     # 润色完再把唯一副本写回原 dict，既保持原地修改语义又不污染共享默认值。
     original = options
+    explicit_color = bool(options.get("color"))
+    explicit_background = bool(options.get("backgroundColor"))
     options = copy.deepcopy(options)
 
     width_px = _parse_width(width)
@@ -1603,7 +1699,7 @@ def polish_options(
 
     # 1. 统一调色板（用户显式 set_colors 时保留）
     if not options.get("color"):
-        options["color"] = list(PALETTE)
+        options["color"] = list(palette_for())
 
     series_nodes = _series(options)
     grids = list(_iter_dicts(options.get("grid")))
@@ -1643,9 +1739,48 @@ def polish_options(
     _polish_series(options, dark=dark)
     _polish_treemap(options, dark=dark)
 
+    # 4. 模板层：背景/调色板/字体色/网格/tooltip 的最终统一
+    _apply_template(
+        options,
+        template_obj,
+        dark=dark,
+        allow_palette=not explicit_color,
+        allow_background=not explicit_background,
+    )
+
     original.clear()
     original.update(options)
     return original
+
+
+def polish_options(
+    options: dict[str, Any],
+    *,
+    width: int | float | str | None = None,
+    height: int | float | str | None = None,
+    dark: bool = False,
+    template: str | None = None,
+) -> dict[str, Any]:
+    """按模板润色 chart.options；模板上下文在调用结束后恢复。
+
+    Args:
+        template: business / editorial / vibrant / dark；缺省读 CHART_TEMPLATE，
+            再回退 business。未知名称回退 business。
+    """
+    template_obj = get_template(
+        template or os.getenv("CHART_TEMPLATE") or "business"
+    )
+    token = set_active_template(template_obj.key)
+    try:
+        return _polish_options_impl(
+            options,
+            width=width,
+            height=height,
+            dark=bool(dark or template_obj.dark),
+            template_obj=template_obj,
+        )
+    finally:
+        reset_active_template(token)
 
 
 def _hex_luminance(color: str) -> float | None:
@@ -1667,11 +1802,11 @@ def _bg_is_dark(options: dict[str, Any]) -> bool:
     return luminance is not None and luminance < 0.35
 
 
-def polish_chart(chart: Any) -> bool:
+def polish_chart(chart: Any, template: str | None = None) -> bool:
     """在 chart.render() 前润色 ``chart.options``。
 
-    Returns:
-        True 表示本次执行了润色；同一 chart 重复 render 时返回 False。
+    Args:
+        template: business / editorial / vibrant / dark；缺省读 CHART_TEMPLATE。
     """
     if getattr(chart, "_datavis_polished", False):
         return False
@@ -1679,13 +1814,17 @@ def polish_chart(chart: Any) -> bool:
     if not isinstance(options, dict):
         return False
 
+    template_obj = get_template(
+        template or os.getenv("CHART_TEMPLATE") or "business"
+    )
     theme = str(getattr(chart, "theme", "") or "").lower()
-    dark = "dark" in theme or _bg_is_dark(options)
+    dark = "dark" in theme or _bg_is_dark(options) or template_obj.dark
     polish_options(
         options,
         width=getattr(chart, "width", None),
         height=getattr(chart, "height", None),
         dark=dark,
+        template=template_obj.key,
     )
     try:
         setattr(chart, "_datavis_polished", True)

@@ -86,7 +86,7 @@ class TestRerunFlow:
         new_chart.write_text("<html>new</html>", encoding="utf-8")
         captured = {}
 
-        def fake_exec(body, *, charts_folder, plan_id, timeout=None):
+        def fake_exec(body, *, charts_folder, plan_id, timeout=None, template="business"):
             captured["body"] = body
             captured["plan_id"] = plan_id
             return sandbox.SandboxResult(True, "", str(new_chart), new_chart.name)

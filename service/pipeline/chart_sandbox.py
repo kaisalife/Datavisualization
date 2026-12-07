@@ -68,7 +68,7 @@ try:
         # 落盘前统一润色（配色/标签/千分位/边距/tooltip），不覆盖显式配置
         if _polish_chart is not None:
             try:
-                _polish_chart(self)
+                _polish_chart(self, template=_os.environ.get("CHART_TEMPLATE", "business"))
             except Exception as _e:
                 print(f"[chart_sandbox header] chart polish failed: {_e}")
         if _summarize_chart_options is not None:
@@ -174,6 +174,7 @@ def execute_chart_code(
     charts_folder: Path,
     plan_id: str,
     timeout: int | None = None,
+    template: str = "business",
 ) -> SandboxResult:
     """沙箱执行图表代码并做产物校验/重命名兜底。
 
@@ -182,6 +183,7 @@ def execute_chart_code(
         charts_folder: HTML 输出目录
         plan_id: 计划ID（产物命名）
         timeout: 沙箱超时秒数；None 时读 ``SANDBOX_TIMEOUT``（默认 90）
+        template: 视觉模板 business/editorial/vibrant/dark
             大数据聚合/渲染偶尔超过一分钟，固定 60 会把正常图判失败
 
     Returns:
@@ -199,6 +201,7 @@ def execute_chart_code(
     run_env = dict(os.environ)
     run_env["CHART_OUTPUT_DIR"] = charts_folder_abs
     run_env["CHART_OUTPUT_NAME"] = chart_filename
+    run_env["CHART_TEMPLATE"] = str(template or "business")
 
     try:
         proc = run_python_safely(

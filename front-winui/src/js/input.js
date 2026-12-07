@@ -262,6 +262,37 @@ function selectMode(el, mode) {
   state.vizMode = mode;
 }
 
+function selectChartTemplate(value) {
+  const allowed = ['business', 'editorial', 'vibrant', 'dark'];
+  state.chartTemplate = allowed.indexOf(value) >= 0 ? value : 'editorial';
+  const el = document.getElementById('chart-template-select');
+  if (el) el.value = state.chartTemplate;
+  try { localStorage.setItem('dvs_chart_template', state.chartTemplate); } catch (e) {}
+}
+
+(function initChartTemplate() {
+  try {
+    const saved = localStorage.getItem('dvs_chart_template');
+    if (saved && ['business', 'editorial', 'vibrant', 'dark'].indexOf(saved) >= 0) {
+      state.chartTemplate = saved;
+    }
+  } catch (e) {}
+  const el = document.getElementById('chart-template-select');
+  if (el) el.value = state.chartTemplate;
+})();
+
+function _chartConfigPayload() {
+  let cfg = {};
+  if (state.config) {
+    try {
+      const parsed = JSON.parse(state.config);
+      if (parsed && typeof parsed === 'object') cfg = parsed;
+    } catch (e) {}
+  }
+  cfg.template = state.chartTemplate || 'editorial';
+  return JSON.stringify(cfg);
+}
+
 function toggleMultiTable() {
   state.multiTable = !state.multiTable;
   const chip = document.getElementById('multi-table-chip');
@@ -353,7 +384,7 @@ function sendPrompt() {
     multiTable: state.multiTable,
     dbConfig: state.selectedDb || null,
     apiConfig: state.apiConfig ? { ...state.apiConfig } : null,
-    config: state.config || null,
+    config: _chartConfigPayload(),
     activeSkill: activeSkill ? { ...activeSkill } : null,
     optimizeChartId: optimizeTarget ? optimizeTarget.chartId : null,
     optimizeTitle: optimizeTarget ? optimizeTarget.title : null,
@@ -381,7 +412,11 @@ function sendPrompt() {
 function _dispatchRequest(req) {
   if (!req) return;
   if (req.kind === 'optimize') {
-    sendToRust('optimizeChart', { chartId: req.optimizeChartId, prompt: req.prompt });
+    sendToRust('optimizeChart', {
+      chartId: req.optimizeChartId,
+      prompt: req.prompt,
+      config: _chartConfigPayload(),
+    });
   } else if (req.kind === 'code') {
     sendToRust('completeCode', { prompt: req.prompt, files: req.files || [] });
   } else {

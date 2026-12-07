@@ -12,6 +12,7 @@ import json
 from pathlib import Path
 
 from service.observability import get_logger
+from service.pipeline.chart_theme import template_from_config
 from service.runtime.chart_assets import find_asset_by_chart_id, load_assets, next_optimize_version, record_chart
 from service.runtime.config import load_config
 from service.runtime.exceptions import ConfigError
@@ -126,6 +127,10 @@ async def optimize_chart_main(model_, config_path=None, task_id=None):
         raise ConfigError("该图表为自备读取模式（无 series 数据文件），暂不支持二次优化")
     if not Path(data_path).is_file():
         raise ConfigError(f"series 数据文件缺失: {data_path}（会话目录可能已被清理）")
+    template = template_from_config(
+        getattr(model_, "config", None),
+        fallback=str(asset.get("template") or "business"),
+    )
 
     agent_logs.append(
         f"🎯 优化目标: {asset.get('plan_name') or asset['chart_id']}"
@@ -153,6 +158,7 @@ async def optimize_chart_main(model_, config_path=None, task_id=None):
         chart_id=asset["chart_id"],
         data_path=data_path,
         output_folder=output_folder,
+        template=template,
         retriever=retriever,
         dataset_summary=_dataset_summary_from_data(data_path),
         max_attempts=get_env_int("OPTIMIZE_MAX_ATTEMPTS", 3),
@@ -179,7 +185,10 @@ async def optimize_chart_main(model_, config_path=None, task_id=None):
         data_path=data_path,
         origin_chart_id=asset["chart_id"],
         version=version,
-        extra={"optimize_prompt": model_.user_prompt[:200]},
+        extra={
+            "optimize_prompt": model_.user_prompt[:200],
+            "template": template,
+        },
     )
     agent_logs.append(f"✅ 优化完成: {Path(chart_path).name}（版本 {version}，原图保留）")
 
