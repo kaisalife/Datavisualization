@@ -473,6 +473,26 @@
         <label class="theme-field">Tooltip 背景<input type="color" id="tbTooltipBg" value="#FFFFFF"></label>
         <label class="theme-field">Tooltip 边框<input type="color" id="tbTooltipBorder" value="#E5E0D8"></label>
       </div>
+      <div class="theme-builder-section-title">图表类型微调</div>
+      <div class="theme-builder-grid">
+        <label class="theme-field">雷达线宽<input class="form-input" type="number" id="tbRadarWidth" min="1" max="6" step="0.2" value="2"></label>
+        <label class="theme-field">雷达填充透明度<input class="form-input" type="number" id="tbRadarOpacity" min="0" max="0.4" step="0.02" value="0.12"></label>
+        <label class="theme-field">雷达形状
+          <select class="form-select" id="tbRadarShape">
+            <option value="polygon">多边形</option>
+            <option value="circle">圆形</option>
+          </select>
+        </label>
+        <label class="theme-field">仪表盘进度条宽度<input class="form-input" type="number" id="tbGaugeProgress" min="6" max="20" step="1" value="10"></label>
+        <label class="theme-field">仪表盘指针宽度<input class="form-input" type="number" id="tbGaugePointer" min="2" max="10" step="1" value="5"></label>
+        <label class="theme-field">漏斗间距<input class="form-input" type="number" id="tbFunnelGap" min="0" max="10" step="1" value="2"></label>
+        <label class="theme-field">漏斗标签位置
+          <select class="form-select" id="tbFunnelLabel">
+            <option value="inside">区块内部</option>
+            <option value="right">右侧</option>
+          </select>
+        </label>
+      </div>
       <div class="settings-tip"><span class="settings-tip-icon">ⓘ</span>自定义模板只影响新生成或重新优化的图表；未修改的项沿用当前预设。</div>
     </div>
     <div class="settings-footer">

@@ -274,6 +274,11 @@ const THEME_DEFAULT = {
   grid: '#E8E1D7',
   tooltipBg: '#FFFFFF',
   tooltipBorder: '#E5E0D8',
+  typeOptions: {
+    radar: { line_width: 2, area_opacity: 0.12, shape: 'polygon' },
+    gauge: { progress_width: 10, pointer_width: 5 },
+    funnel: { gap: 2, label_position: 'inside' },
+  },
 };
 
 let _themeBuilderOpen = false;
@@ -292,6 +297,17 @@ function _setThemeBuilderValues(custom) {
   for (let i = 0; i < 5; i++) set('tbColor' + (i + 1), colors[i] || THEME_DEFAULT.colors[i]);
   set('tbTooltipBg', c.tooltipBg);
   set('tbTooltipBorder', c.tooltipBorder);
+  const typeOptions = c.typeOptions || c.type_options || THEME_DEFAULT.typeOptions;
+  const radar = typeOptions.radar || {};
+  const gauge = typeOptions.gauge || {};
+  const funnel = typeOptions.funnel || {};
+  set('tbRadarWidth', radar.line_width != null ? radar.line_width : THEME_DEFAULT.typeOptions.radar.line_width);
+  set('tbRadarOpacity', radar.area_opacity != null ? radar.area_opacity : THEME_DEFAULT.typeOptions.radar.area_opacity);
+  set('tbRadarShape', radar.shape || THEME_DEFAULT.typeOptions.radar.shape);
+  set('tbGaugeProgress', gauge.progress_width != null ? gauge.progress_width : THEME_DEFAULT.typeOptions.gauge.progress_width);
+  set('tbGaugePointer', gauge.pointer_width != null ? gauge.pointer_width : THEME_DEFAULT.typeOptions.gauge.pointer_width);
+  set('tbFunnelGap', funnel.gap != null ? funnel.gap : THEME_DEFAULT.typeOptions.funnel.gap);
+  set('tbFunnelLabel', funnel.label_position || THEME_DEFAULT.typeOptions.funnel.label_position);
 }
 
 function openThemeBuilder() {
@@ -307,6 +323,7 @@ function openThemeBuilder() {
         grid: (custom.axis && custom.axis.grid_line) || THEME_DEFAULT.grid,
         tooltipBg: (custom.tooltip && custom.tooltip.background) || THEME_DEFAULT.tooltipBg,
         tooltipBorder: (custom.tooltip && custom.tooltip.border) || THEME_DEFAULT.tooltipBorder,
+        typeOptions: custom.type_options || THEME_DEFAULT.typeOptions,
       }
     : THEME_DEFAULT);
   rememberOverlayFocus();
@@ -339,6 +356,10 @@ function applyCustomTheme() {
   };
   const colors = [];
   for (let i = 1; i <= 5; i++) colors.push(value('tbColor' + i));
+  const num = (id, fallback) => {
+    const n = Number(value(id));
+    return Number.isFinite(n) ? n : fallback;
+  };
   const custom = {
     base: 'editorial',
     label: '自定义模板',
@@ -355,6 +376,21 @@ function applyCustomTheme() {
     tooltip: {
       background: value('tbTooltipBg'),
       border: value('tbTooltipBorder'),
+    },
+    type_options: {
+      radar: {
+        line_width: num('tbRadarWidth', 2),
+        area_opacity: num('tbRadarOpacity', 0.12),
+        shape: value('tbRadarShape') || 'polygon',
+      },
+      gauge: {
+        progress_width: num('tbGaugeProgress', 10),
+        pointer_width: num('tbGaugePointer', 5),
+      },
+      funnel: {
+        gap: num('tbFunnelGap', 2),
+        label_position: value('tbFunnelLabel') || 'inside',
+      },
     },
   };
   state.customChartTemplate = custom;

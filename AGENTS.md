@@ -470,7 +470,9 @@ $env:BACKEND_URL="http://localhost:5000"
   preset 或组件 dict 放进 `config`，经 `generate_single_chart` → 沙箱 `CHART_TEMPLATE`
   环境变量生效；优化/重渲染从资产 `template` 继承，优化请求的 `config` 可覆盖。
   `CHART_TEMPLATE` 环境变量（可放 JSON）是 API 调用的缺省入口；前端选择存
-  `localStorage('dvs_chart_template')` / `dvs_custom_template`，重启后保持
+  `localStorage('dvs_chart_template')` / `dvs_custom_template`，重启后保持；自定义弹窗除
+  背景/5 色/字体/标题对齐/网格/Tooltip 外，还可调雷达线宽/填充/形状、仪表盘进度条/指针宽度、
+  漏斗间距/标签位置，写入同一 `type_options`
 - **类型专属样式**：`_polish_type_specific` 覆盖 Radar（polygon + 线/填充）、Gauge
   （progress/pointer/detail/anchor）、Funnel（gap/内标签）、Sankey/Graph/Parallel（连线
   可见度）、Pie/Heatmap/Sunburst（描边圆角）、WordCloud（字体/阴影）、Map（描边/悬浮）、
