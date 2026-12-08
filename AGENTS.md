@@ -117,6 +117,10 @@ $env:BACKEND_URL="http://localhost:5000"
 5. **JS ↔ Rust 桥**：JS 只能 `fetch("http://127.0.0.1:<随机端口>/api", {method:"POST", body:{action,data}})`，
    由 `src/handlers.rs` 分发；对后端的 HTTP 调用集中在 `src/api/client.rs`。新增交互要同时改 JS + handlers
    （必要时加 `api/types.rs`）。
+   **所有 JS 被拼成一个 `<script>`**：`utils.js` 先执行 `window.app = window.app || {}`，`sidebar.js`
+   才能在 `api.js` 之前挂 `showTextFileContent`；`api.js` 必须用 `Object.assign(window.app, {...})`
+   合并，不能直接重新赋值。否则一个初始化错误会中断后续全部脚本（页面仍显示静态 HTML，
+   但按钮/回调全失效、顶部一直“检查连接…”）——真机 GUI 冒烟踩过。
 6. **技能管理界面**：侧栏「技能」按钮 → `#skillManagerModal`（`js/skills.js`）：
    搜索 / 来源筛选（全部/用户/内置）、列表（内置/用户/「覆盖内置」标记）、frontmatter 标签、
    正文编辑器、AI 润色与场景提示词模板。桥接五个 action：
@@ -475,7 +479,10 @@ $env:BACKEND_URL="http://localhost:5000"
   漏斗间距/标签位置、桑基节点/连线透明度、关系图透明度/曲率、饼图描边/圆角、词云阴影、
   热力图描边，写入同一 `type_options`。自定义模板按名称存
   `localStorage('dvs_custom_templates')` 数组，可保存多个、从选择器加载、删除当前模板；
-  上一版单对象 `dvs_custom_template` 会在启动时自动迁移为 `legacy` 模板
+  由于 WebView2 的 `data:` 页面会拒绝 localStorage，模板库同时经桥接
+  `loadUiState` / `saveUiState` 落到 `front-winui/ui_state.json`（只存模板，不碰
+  settings.json 里的模型/数据库凭证；该文件已 gitignore）；上一版单对象
+  `dvs_custom_template` 会在启动时自动迁移为 `legacy` 模板
 - **类型专属样式**：`_polish_type_specific` 覆盖 Radar（polygon + 线/填充）、Gauge
   （progress/pointer/detail/anchor）、Funnel（gap/内标签）、Sankey/Graph/Parallel（连线
   可见度）、Pie/Heatmap/Sunburst（描边圆角）、WordCloud（字体/阴影）、Map（描边/悬浮）、

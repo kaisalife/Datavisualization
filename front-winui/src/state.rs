@@ -1,6 +1,41 @@
 use serde::{Deserialize, Serialize};
 use crate::api;
 
+/// 前端界面状态（图表模板库等），与 settings.json 分开存放，避免把模型凭证
+/// 或数据库配置写进一份纯展示配置。
+#[derive(Clone, Serialize, Deserialize, Default)]
+pub(crate) struct UiState {
+    #[serde(default)]
+    pub(crate) chart_template: String,
+    /// 自定义模板原样保存为 JSON，结构由前端维护，Rust 侧只负责存取。
+    #[serde(default)]
+    pub(crate) custom_chart_templates: Vec<serde_json::Value>,
+}
+
+impl UiState {
+    fn file_path() -> Option<std::path::PathBuf> {
+        AppSettings::file_path().and_then(|path| {
+            path.parent().map(|dir| dir.join("ui_state.json"))
+        })
+    }
+
+    pub(crate) fn load() -> Self {
+        let Some(path) = Self::file_path() else {
+            return Self::default();
+        };
+        std::fs::read_to_string(path)
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default()
+    }
+
+    pub(crate) fn save(&self) -> std::result::Result<(), String> {
+        let path = Self::file_path().ok_or_else(|| "无法定位 ui_state.json".to_string())?;
+        let json = serde_json::to_string_pretty(self).map_err(|e| e.to_string())?;
+        std::fs::write(path, json).map_err(|e| e.to_string())
+    }
+}
+
 /// 应用主模式：对话或代码补全
 #[derive(Debug, PartialEq, Clone, Copy)]
 pub(crate) enum AppMode {

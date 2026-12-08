@@ -1,5 +1,9 @@
 // ===== 工具函数 =====
 
+// Rust -> JS 回调统一挂在 window.app；先建命名空间，避免后续脚本在 api.js
+// 初始化之前赋值时中断整个内联脚本（sidebar.js 的文本查看器就用到了）。
+window.app = window.app || {};
+
 // ---- 聊天滚动：只在用户本来就在底部附近时跟随，避免打断向上翻阅 ----
 let _scrollScheduled = false;
 

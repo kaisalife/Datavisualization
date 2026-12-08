@@ -3,7 +3,7 @@ use winio::prelude::*;
 use crate::api;
 use crate::bridge::BridgeMessage;
 use crate::messages::MainMessage;
-use crate::state::AppMode;
+use crate::state::{AppMode, UiState};
 use crate::runtime::tokio_handle;
 use crate::helpers::{format_conversation_detail, connect_websocket_blocking, filename_from_path, opt_string};
 use crate::{Error, MainModel};
@@ -35,6 +35,8 @@ impl MainModel {
             "newChat" => self.handle_new_chat(),
             "loadHistory" => self.handle_load_history(sender),
             "checkBackend" => self.handle_check_backend(sender),
+            "loadUiState" => self.handle_load_ui_state(),
+            "saveUiState" => self.handle_save_ui_state(msg.data),
             "viewDetail" => self.handle_view_detail(msg.data, sender),
             "deleteConversation" => self.handle_delete_conversation(msg.data, sender),
             "deleteOldest" => self.handle_delete_oldest(msg.data, sender),
@@ -1070,6 +1072,49 @@ impl MainModel {
                 }
             });
         });
+        Ok(true)
+    }
+
+    /// 读取图表模板库等纯界面状态，回调 `window.app.loadUiState`。
+    fn handle_load_ui_state(&mut self) -> std::result::Result<bool, Error> {
+        let state = UiState::load();
+        let payload = serde_json::json!({
+            "chartTemplate": state.chart_template,
+            "customTemplates": state.custom_chart_templates,
+        });
+        let json = serde_json::to_string(&payload).unwrap_or_else(|_| "{}".to_string());
+        self.js(&format!(
+            "window.app.loadUiState('{}')",
+            Self::js_escape(&json)
+        ));
+        Ok(true)
+    }
+
+    /// 保存图表模板库；单独落盘，不触碰 settings.json 里的模型/数据库凭证。
+    fn handle_save_ui_state(
+        &mut self,
+        data: serde_json::Value,
+    ) -> std::result::Result<bool, Error> {
+        let chart_template = data
+            .get("chartTemplate")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .chars()
+            .take(200)
+            .collect::<String>();
+        let mut custom_templates = data
+            .get("customTemplates")
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default();
+        custom_templates.truncate(50);
+        let state = UiState {
+            chart_template,
+            custom_chart_templates: custom_templates,
+        };
+        if let Err(e) = state.save() {
+            self.js_show_toast(&format!("保存模板库失败: {}", e), "error");
+        }
         Ok(true)
     }
 

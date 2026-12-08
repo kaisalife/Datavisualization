@@ -56,7 +56,7 @@ function _enqueueLogRender(text) {
   requestAnimationFrame(_flushLogs);
 }
 
-window.app = {
+window.app = Object.assign(window.app || {}, {
   addMessage(role, content) {
     hideWelcome();
     try {
@@ -576,7 +576,7 @@ window.app = {
     }
     scrollToBottom({ force: true });
   },
-};
+});
 
 // 欢迎页「开始前检查」：后端连接优先于模型配置。两者都就绪时整块隐藏，
 // 避免新手在服务没起来时先去配模型，配完仍然生成失败。

@@ -289,6 +289,7 @@ const THEME_DEFAULT = {
 let _themeBuilderOpen = false;
 let _customTemplates = [];
 let _editingTemplateId = '';
+let _uiStateDirty = false;
 
 function _customTemplateId(value) {
   const text = String(value || '');
@@ -304,6 +305,67 @@ function _persistCustomTemplates() {
     localStorage.setItem('dvs_custom_templates', JSON.stringify(_customTemplates));
   } catch (e) {}
 }
+
+// data: URL 下 localStorage 可能被 WebView2 拒绝；模板库通过 Rust 落到
+// front-winui/ui_state.json，localStorage 仅作为浏览器预览时的兜底。
+function _persistUiState() {
+  _uiStateDirty = true;
+  _persistCustomTemplates();
+  try { localStorage.setItem('dvs_chart_template', state.chartTemplate); } catch (e) {}
+  if (typeof sendToRust === 'function') {
+    sendToRust('saveUiState', {
+      chartTemplate: state.chartTemplate || '',
+      customTemplates: _customTemplates,
+    });
+  }
+}
+
+// Rust 读取 ui_state.json 后回调；浏览器直接打开 app.html 时没有这个回调，
+// 仍可使用 localStorage。
+window.app.loadUiState = function (jsonStr) {
+  if (_uiStateDirty) return;
+  let data;
+  try { data = JSON.parse(jsonStr); } catch (e) { return; }
+  if (!data || typeof data !== 'object') return;
+  const hasTemplates = Array.isArray(data.customTemplates);
+  if (hasTemplates) {
+    _customTemplates = data.customTemplates
+      .filter(item => item && item.id && item.template)
+      .slice(0, 50);
+  }
+  if (!data.chartTemplate && !hasTemplates) return;
+  let value = String(data.chartTemplate || '');
+  if (value) {
+    const customId = _customTemplateId(value);
+    if (customId) {
+      const item = _findCustomTemplate(customId);
+      if (item) {
+        state.chartTemplate = value;
+        state.customChartTemplate = item.template;
+      } else {
+        value = '';
+      }
+    } else if (CHART_TEMPLATE_KEYS.indexOf(value) >= 0) {
+      state.chartTemplate = value;
+      state.customChartTemplate = null;
+    } else {
+      value = '';
+    }
+  }
+  if (!value) {
+    const currentId = _customTemplateId(state.chartTemplate);
+    if (currentId && !_findCustomTemplate(currentId)) {
+      state.chartTemplate = 'editorial';
+      state.customChartTemplate = null;
+    } else if (state.chartTemplate === 'custom') {
+      state.chartTemplate = 'editorial';
+      state.customChartTemplate = null;
+    }
+  }
+  _renderCustomTemplateOptions();
+  const select = document.getElementById('chart-template-select');
+  if (select) select.value = state.chartTemplate;
+};
 
 function _renderCustomTemplateOptions() {
   const select = document.getElementById('chart-template-select');
@@ -483,13 +545,10 @@ function applyCustomTheme() {
   const entry = { id: id, name: name, template: custom };
   if (existingIndex >= 0) _customTemplates[existingIndex] = entry;
   else _customTemplates.push(entry);
-  _persistCustomTemplates();
   state.customChartTemplate = custom;
   state.chartTemplate = 'custom:' + id;
-  try {
-    localStorage.setItem('dvs_chart_template', state.chartTemplate);
-    localStorage.removeItem('dvs_custom_template');
-  } catch (e) {}
+  try { localStorage.removeItem('dvs_custom_template'); } catch (e) {}
+  _persistUiState();
   _renderCustomTemplateOptions();
   const select = document.getElementById('chart-template-select');
   if (select) select.value = state.chartTemplate;
@@ -509,12 +568,11 @@ async function deleteCustomTemplate() {
   });
   if (!ok) return;
   _customTemplates = _customTemplates.filter(entry => entry && entry.id !== _editingTemplateId);
-  _persistCustomTemplates();
   if (state.chartTemplate === 'custom:' + _editingTemplateId) {
     state.chartTemplate = 'editorial';
     state.customChartTemplate = null;
-    try { localStorage.setItem('dvs_chart_template', 'editorial'); } catch (e) {}
   }
+  _persistUiState();
   _editingTemplateId = '';
   _renderCustomTemplateOptions();
   closeThemeBuilder();
@@ -538,14 +596,14 @@ function selectChartTemplate(value) {
     state.customChartTemplate = item.template;
     const el = document.getElementById('chart-template-select');
     if (el) el.value = value;
-    try { localStorage.setItem('dvs_chart_template', value); } catch (e) {}
+    _persistUiState();
     return;
   }
   state.chartTemplate = CHART_TEMPLATE_KEYS.indexOf(value) >= 0 ? value : 'editorial';
   state.customChartTemplate = null;
   const el = document.getElementById('chart-template-select');
   if (el) el.value = state.chartTemplate;
-  try { localStorage.setItem('dvs_chart_template', state.chartTemplate); } catch (e) {}
+  _persistUiState();
 }
 
 (function initChartTemplate() {
@@ -593,6 +651,8 @@ function selectChartTemplate(value) {
   _renderCustomTemplateOptions();
   const el = document.getElementById('chart-template-select');
   if (el) el.value = state.chartTemplate;
+  // localStorage 在 data: 页面里可能不可用，真正的模板库以 Rust 侧为准。
+  if (typeof sendToRust === 'function') sendToRust('loadUiState', {});
 })();
 
 function _chartConfigPayload() {
