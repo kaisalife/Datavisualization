@@ -149,6 +149,7 @@ $env:BACKEND_URL="http://localhost:5000"
 
 ### 前端性能与交互（改 JS 前先读）
 
+- **默认窗口 1200×700**：目标机器有 1366×768，`component.rs` 里不要改回 1200×800，否则底部输入区会超出屏幕。
 - **聊天滚动只在贴底时跟随**：`utils.js:isNearBottom()`（阈值 80px）维护 `state.followTail`；用户上滑后
   新内容只累加 `state.unread` 并显示「回到最新」按钮，不抢滚动。只有发送消息/点按钮才
   `scrollToBottom({force:true})`。按钮的 `bottom` 由 `ResizeObserver` 跟随输入区高度，别写死像素。

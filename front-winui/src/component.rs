@@ -25,9 +25,13 @@ impl Component for MainModel {
             .port;
 
         init! {
-            window: Window = (()) => { text: "DataVisual - 多源数据可视化平台", size: Size::new(1200.0, 800.0) },
+            // 700 高度可在 1366x768 屏幕上完整露出输入区；不要改回 800（会超出屏幕）
+            window: Window = (()) => { text: "DataVisual - 多源数据可视化平台", size: Size::new(1200.0, 700.0) },
             webview: WebView = (&window),
         }
+        // WinUI 默认按层叠位置摆放，可能把 700 高的窗口放到屏幕下半部；
+        // 显式靠左上，保证 1366x768 目标机上输入区不需要手动拖窗口才能看见。
+        window.set_loc(Point::new(20.0, 20.0))?;
 
         // 加载 HTML 并注入拆分的 CSS/JS，替换端口占位符
         let css = include_str!("app.css");
