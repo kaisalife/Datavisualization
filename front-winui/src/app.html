@@ -443,6 +443,9 @@
       <button class="modal-close" type="button" onclick="closeThemeBuilder()" data-tip="关闭（Esc）" aria-label="关闭自定义模板">×</button>
     </div>
     <div class="theme-builder-body">
+      <div class="theme-builder-grid" style="grid-template-columns:1fr">
+        <label class="theme-field">模板名称<input class="form-input" id="tbName" maxlength="40" placeholder="例如：品牌蓝 / 汇报灰"></label>
+      </div>
       <div class="theme-builder-grid">
         <label class="theme-field">背景色<input type="color" id="tbBackground" value="#FAF8F4"></label>
         <label class="theme-field">标题对齐
@@ -507,8 +510,9 @@
       <div class="settings-tip"><span class="settings-tip-icon">ⓘ</span>自定义模板只影响新生成或重新优化的图表；未修改的项沿用当前预设。</div>
     </div>
     <div class="settings-footer">
+      <button type="button" class="btn btn-ghost" id="tbDeleteTemplate" style="margin-right:auto;display:none;color:var(--error)" onclick="deleteCustomTemplate()">删除当前模板</button>
       <button type="button" class="btn btn-ghost" onclick="resetThemeBuilder()">恢复默认</button>
-      <button type="button" class="btn btn-primary" onclick="applyCustomTheme()">应用自定义模板</button>
+      <button type="button" class="btn btn-primary" onclick="applyCustomTheme()">保存并应用</button>
     </div>
   </div>
 </div>

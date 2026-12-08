@@ -287,6 +287,37 @@ const THEME_DEFAULT = {
 };
 
 let _themeBuilderOpen = false;
+let _customTemplates = [];
+let _editingTemplateId = '';
+
+function _customTemplateId(value) {
+  const text = String(value || '');
+  return text.indexOf('custom:') === 0 ? text.slice(7) : '';
+}
+
+function _findCustomTemplate(id) {
+  return _customTemplates.filter(item => item && item.id === id)[0] || null;
+}
+
+function _persistCustomTemplates() {
+  try {
+    localStorage.setItem('dvs_custom_templates', JSON.stringify(_customTemplates));
+  } catch (e) {}
+}
+
+function _renderCustomTemplateOptions() {
+  const select = document.getElementById('chart-template-select');
+  if (!select) return;
+  select.querySelectorAll('option[data-custom-template]').forEach(opt => opt.remove());
+  _customTemplates.forEach(item => {
+    if (!item || !item.id) return;
+    const opt = document.createElement('option');
+    opt.value = 'custom:' + item.id;
+    opt.textContent = item.name || '我的模板';
+    opt.setAttribute('data-custom-template', '1');
+    select.appendChild(opt);
+  });
+}
 
 function _setThemeBuilderValues(custom) {
   const c = custom || THEME_DEFAULT;
@@ -331,7 +362,17 @@ function _setThemeBuilderValues(custom) {
 function openThemeBuilder() {
   const modal = document.getElementById('themeBuilderModal');
   if (!modal || _themeBuilderOpen) return;
-  const custom = state.customChartTemplate;
+  let selectedId = _customTemplateId(state.chartTemplate);
+  if (!selectedId && state.chartTemplate === 'custom' && state.customChartTemplate && state.customChartTemplate.id) {
+    selectedId = state.customChartTemplate.id;
+  }
+  const saved = selectedId ? _findCustomTemplate(selectedId) : null;
+  _editingTemplateId = saved ? selectedId : '';
+  const custom = saved ? saved.template : state.customChartTemplate;
+  const nameEl = document.getElementById('tbName');
+  if (nameEl) nameEl.value = saved ? saved.name : ((custom && custom.label) || '我的模板');
+  const delBtn = document.getElementById('tbDeleteTemplate');
+  if (delBtn) delBtn.style.display = saved ? 'inline-flex' : 'none';
   _setThemeBuilderValues(custom
     ? {
         background: (custom.background && custom.background.color) || THEME_DEFAULT.background,
@@ -348,7 +389,7 @@ function openThemeBuilder() {
   modal.classList.add('show');
   _themeBuilderOpen = true;
   setTimeout(() => {
-    const el = document.getElementById('tbBackground');
+    const el = document.getElementById('tbName');
     if (el) el.focus();
   }, 20);
 }
@@ -378,9 +419,17 @@ function applyCustomTheme() {
     const n = Number(value(id));
     return Number.isFinite(n) ? n : fallback;
   };
+  const name = value('tbName');
+  if (!name) {
+    window.app.showToast('请填写模板名称', 'error');
+    const nameEl = document.getElementById('tbName');
+    if (nameEl) nameEl.focus();
+    return;
+  }
+  const id = _editingTemplateId || ('tpl_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6));
   const custom = {
     base: 'editorial',
-    label: '自定义模板',
+    label: name,
     background: { color: value('tbBackground') },
     palette: {
       colors: colors,
@@ -429,16 +478,47 @@ function applyCustomTheme() {
       },
     },
   };
+  _editingTemplateId = id;
+  const existingIndex = _customTemplates.findIndex(item => item && item.id === id);
+  const entry = { id: id, name: name, template: custom };
+  if (existingIndex >= 0) _customTemplates[existingIndex] = entry;
+  else _customTemplates.push(entry);
+  _persistCustomTemplates();
   state.customChartTemplate = custom;
-  state.chartTemplate = 'custom';
+  state.chartTemplate = 'custom:' + id;
   try {
-    localStorage.setItem('dvs_custom_template', JSON.stringify(custom));
-    localStorage.setItem('dvs_chart_template', 'custom');
+    localStorage.setItem('dvs_chart_template', state.chartTemplate);
+    localStorage.removeItem('dvs_custom_template');
   } catch (e) {}
+  _renderCustomTemplateOptions();
   const select = document.getElementById('chart-template-select');
-  if (select) select.value = 'custom';
+  if (select) select.value = state.chartTemplate;
   closeThemeBuilder();
-  window.app.showToast('自定义模板已应用，新生成/优化的图表生效', 'success');
+  window.app.showToast('模板「' + name + '」已保存并应用', 'success');
+}
+
+async function deleteCustomTemplate() {
+  if (!_editingTemplateId) return;
+  const item = _findCustomTemplate(_editingTemplateId);
+  if (!item) return;
+  const ok = await showConfirm({
+    title: '删除自定义模板？',
+    message: '「' + (item.name || '我的模板') + '」删除后不可恢复，已生成的图表不受影响。',
+    confirmText: '删除',
+    danger: true,
+  });
+  if (!ok) return;
+  _customTemplates = _customTemplates.filter(entry => entry && entry.id !== _editingTemplateId);
+  _persistCustomTemplates();
+  if (state.chartTemplate === 'custom:' + _editingTemplateId) {
+    state.chartTemplate = 'editorial';
+    state.customChartTemplate = null;
+    try { localStorage.setItem('dvs_chart_template', 'editorial'); } catch (e) {}
+  }
+  _editingTemplateId = '';
+  _renderCustomTemplateOptions();
+  closeThemeBuilder();
+  window.app.showToast('模板已删除', 'info');
 }
 
 function selectChartTemplate(value) {
@@ -446,7 +526,23 @@ function selectChartTemplate(value) {
     openThemeBuilder();
     return;
   }
+  const customId = _customTemplateId(value);
+  if (customId) {
+    const item = _findCustomTemplate(customId);
+    if (!item) {
+      const el = document.getElementById('chart-template-select');
+      if (el) el.value = state.chartTemplate;
+      return;
+    }
+    state.chartTemplate = value;
+    state.customChartTemplate = item.template;
+    const el = document.getElementById('chart-template-select');
+    if (el) el.value = value;
+    try { localStorage.setItem('dvs_chart_template', value); } catch (e) {}
+    return;
+  }
   state.chartTemplate = CHART_TEMPLATE_KEYS.indexOf(value) >= 0 ? value : 'editorial';
+  state.customChartTemplate = null;
   const el = document.getElementById('chart-template-select');
   if (el) el.value = state.chartTemplate;
   try { localStorage.setItem('dvs_chart_template', state.chartTemplate); } catch (e) {}
@@ -454,18 +550,47 @@ function selectChartTemplate(value) {
 
 (function initChartTemplate() {
   try {
-    const savedCustom = localStorage.getItem('dvs_custom_template');
-    if (savedCustom) {
-      const parsed = JSON.parse(savedCustom);
-      if (parsed && typeof parsed === 'object') state.customChartTemplate = parsed;
+    const savedList = localStorage.getItem('dvs_custom_templates');
+    if (savedList) {
+      const parsed = JSON.parse(savedList);
+      if (Array.isArray(parsed)) {
+        _customTemplates = parsed.filter(item => item && item.id && item.template);
+      }
+    }
+    if (!_customTemplates.length) {
+      // 兼容上一版只保存一个自定义模板
+      const savedCustom = localStorage.getItem('dvs_custom_template');
+      if (savedCustom) {
+        const parsed = JSON.parse(savedCustom);
+        if (parsed && typeof parsed === 'object') {
+          _customTemplates = [{
+            id: 'legacy',
+            name: parsed.label || '我的模板',
+            template: parsed,
+          }];
+          _persistCustomTemplates();
+        }
+      }
     }
     const saved = localStorage.getItem('dvs_chart_template');
-    if (saved === 'custom' && state.customChartTemplate) {
-      state.chartTemplate = 'custom';
+    const savedId = _customTemplateId(saved);
+    if (savedId) {
+      const item = _findCustomTemplate(savedId);
+      if (item) {
+        state.chartTemplate = saved;
+        state.customChartTemplate = item.template;
+      }
+    } else if (saved === 'custom') {
+      const legacy = _findCustomTemplate('legacy');
+      if (legacy) {
+        state.chartTemplate = 'custom:legacy';
+        state.customChartTemplate = legacy.template;
+      }
     } else if (saved && CHART_TEMPLATE_KEYS.indexOf(saved) >= 0) {
       state.chartTemplate = saved;
     }
   } catch (e) {}
+  _renderCustomTemplateOptions();
   const el = document.getElementById('chart-template-select');
   if (el) el.value = state.chartTemplate;
 })();
@@ -478,10 +603,11 @@ function _chartConfigPayload() {
       if (parsed && typeof parsed === 'object') cfg = parsed;
     } catch (e) {}
   }
+  const chosen = String(state.chartTemplate || 'editorial');
   cfg.template = (
-    state.chartTemplate === 'custom' && state.customChartTemplate
+    state.customChartTemplate && chosen.indexOf('custom') === 0
       ? state.customChartTemplate
-      : (state.chartTemplate || 'editorial')
+      : (chosen.indexOf('custom') === 0 ? 'editorial' : chosen)
   );
   return JSON.stringify(cfg);
 }
