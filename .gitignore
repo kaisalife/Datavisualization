@@ -224,6 +224,9 @@ settings.json
 # 前端纯界面状态（图表模板库等）
 ui_state.json
 
+# 安装器/便携包生成的数据根路径
+data-root.txt
+
 # 安装包 / release 产物
 /dist/
 /packaging/dist/

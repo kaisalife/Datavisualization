@@ -1,18 +1,27 @@
-﻿; DataVisual 单体安装包（Inno Setup 6）
+﻿; DataVisual 单体安装包（Inno Setup 6/7）
 ; 先运行 packaging\build_release.ps1 生成 dist\release\，再编译本脚本。
+; 可用 build_release.ps1 -InstallDir/-DataDir 覆盖下面两个默认路径。
 
 #define MyAppName "DataVisual"
 #define MyAppVersion "0.1.0"
 #define MyAppPublisher "DataVisual"
 #define MyAppExeName "datavisual-winui.exe"
 
+#ifndef MyDefaultInstallDir
+  #define MyDefaultInstallDir "{localappdata}\Programs\DataVisual"
+#endif
+#ifndef MyDefaultDataDir
+  #define MyDefaultDataDir "{localappdata}\DataVisualData"
+#endif
+
 [Setup]
 AppId={{8D4A2B9E-4E42-4F3A-9B8E-1A0C5B7D6E21}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
-DefaultDirName={localappdata}\Programs\DataVisual
+DefaultDirName={#MyDefaultInstallDir}
 DefaultGroupName={#MyAppName}
+DisableDirPage=no
 DisableProgramGroupPage=yes
 OutputDir=..\..\dist\installer
 OutputBaseFilename=DataVisual-Setup-{#MyAppVersion}
@@ -45,3 +54,63 @@ Filename: "{app}\launch.vbs"; Description: "启动 {#MyAppName}"; Flags: nowait 
 
 [UninstallRun]
 Filename: "{sys}\taskkill.exe"; Parameters: "/IM {#MyAppExeName} /F"; Flags: runhidden; RunOnceId: "StopFrontend"
+
+[Code]
+var
+  DataDirPage: TInputDirWizardPage;
+
+function GetExistingDataDir(): String;
+var
+  Saved: AnsiString;
+begin
+  Result := '';
+  if FileExists(ExpandConstant('{app}\data-root.txt')) then
+  begin
+    if LoadStringFromFile(ExpandConstant('{app}\data-root.txt'), Saved) then
+      Result := Trim(Saved);
+  end;
+end;
+
+procedure InitializeWizard();
+var
+  DefaultDataDir: String;
+begin
+  DataDirPage := CreateInputDirPage(
+    wpSelectDir,
+    '数据与缓存目录',
+    '选择数据、图表和缓存保存的位置',
+    'DataVisual 会把上传文件、图表、会话数据库和缓存保存到这里。建议选择空间充足的非系统盘。',
+    False,
+    ''
+  );
+  DataDirPage.Add('数据与缓存目录：');
+  DefaultDataDir := GetExistingDataDir();
+  if DefaultDataDir = '' then
+    DefaultDataDir := ExpandConstant('{#MyDefaultDataDir}');
+  DataDirPage.Values[0] := DefaultDataDir;
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+begin
+  Result := True;
+  if CurPageID = DataDirPage.ID then
+  begin
+    if Trim(DataDirPage.Values[0]) = '' then
+    begin
+      MsgBox('请选择数据与缓存目录。', mbError, MB_OK);
+      Result := False;
+      exit;
+    end;
+    if not ForceDirectories(DataDirPage.Values[0]) then
+    begin
+      MsgBox('无法创建目录：' + DataDirPage.Values[0], mbError, MB_OK);
+      Result := False;
+    end;
+  end;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then
+    SaveStringToFile(ExpandConstant('{app}\data-root.txt'), DataDirPage.Values[0], False);
+end;

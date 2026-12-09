@@ -1,4 +1,6 @@
 ﻿param(
+    [string]$InstallDir = "",
+    [string]$DataDir = "",
     [switch]$SkipFrontendBuild,
     [switch]$SkipBackend,
     [switch]$SkipInstaller
@@ -130,7 +132,10 @@ if (-not $SkipInstaller) {
         return
     }
     Write-Host "编译 Inno Setup 安装包..." -ForegroundColor Cyan
-    & $iscc (Join-Path $PSScriptRoot "inno\DataVisual.iss")
+    $isccArgs = @((Join-Path $PSScriptRoot "inno\DataVisual.iss"))
+    if ($InstallDir) { $isccArgs += "/DMyDefaultInstallDir=$InstallDir" }
+    if ($DataDir) { $isccArgs += "/DMyDefaultDataDir=$DataDir" }
+    & $iscc @isccArgs
     if ($LASTEXITCODE -ne 0) { throw "Inno Setup 编译失败" }
     Write-Host "安装包：dist\installer" -ForegroundColor Green
 }

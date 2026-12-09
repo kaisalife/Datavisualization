@@ -4,6 +4,8 @@ import json
 from collections import defaultdict
 from pathlib import Path
 
+from service.runtime.constants import get_traces_dir
+
 
 class TraceStore:
     """按 task_id 存储内存 trace + errors + tokens，任务结束后落盘。
@@ -65,20 +67,21 @@ class TraceStore:
 
     # ── 落盘 + 清理 ─────────────────────────────────────────
 
-    def flush(self, task_id: str, output_dir: str = "runtime/traces"):
+    def flush(self, task_id: str, output_dir: str | None = None):
         """任务结束后落盘到 JSON 文件，然后清理内存。"""
         if task_id not in self._store and task_id not in self._errors:
             return
 
         try:
-            Path(output_dir).mkdir(parents=True, exist_ok=True)
+            output_path = Path(output_dir) if output_dir else get_traces_dir()
+            output_path.mkdir(parents=True, exist_ok=True)
             data = {
                 "task_id": task_id,
                 "traces": self._store.get(task_id, []),
                 "errors": self._errors.get(task_id, []),
                 "tokens": self._tokens.get(task_id, {}),
             }
-            path = Path(output_dir) / f"{task_id}.json"
+            path = output_path / f"{task_id}.json"
             path.write_text(
                 json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8"
             )

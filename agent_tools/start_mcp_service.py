@@ -24,8 +24,10 @@ class MCPServiceManager:
             "run_code": {"script": os.path.join(mcp_server_dir, "tool_run_code.py"), "name": "run_code",
                      "port": self.ports["run_code"]},
         }
-        # Create logs directory
-        self.log_dir = Path("../runtime/logs")
+        # Create logs directory; packaged mode puts runtime data under the
+        # installer-selected data root instead of the install directory.
+        data_root = os.getenv("DATAVISUAL_DATA_ROOT", "").strip()
+        self.log_dir = Path(data_root) / "logs" if data_root else Path("../runtime/logs")
         self.log_dir.mkdir(parents=True, exist_ok=True)
 
         # Set signal handlers

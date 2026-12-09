@@ -12,6 +12,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
 
+from service.runtime.constants import get_traces_dir
+
 _DB_PATH = os.getenv("CONVERSATION_DB_PATH", "runtime/logs/conversations.db")
 
 
@@ -203,7 +205,7 @@ def delete_conversation(conversation_id: str) -> bool:
     # 联动删 trace（runtime/traces/<task_id>.json）
     task_id = conv.get("task_id")
     if task_id:
-        _safe_unlink(Path("runtime/traces") / f"{task_id}.json")
+        _safe_unlink(get_traces_dir() / f"{task_id}.json")
     # 删 DB 行
     conn = _get_db()
     try:

@@ -20,6 +20,8 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
+from service.runtime.constants import get_traces_dir
+
 
 class StageTimer:
     """按 task_id 记录阶段耗时 + 当前运行中的阶段。"""
@@ -87,13 +89,14 @@ class StageTimer:
             "total_s": round(sum(s["duration_s"] for s in stages), 2),
         }
 
-    def flush(self, task_id: str, output_dir: str = "runtime/traces") -> dict:
+    def flush(self, task_id: str, output_dir: str | None = None) -> dict:
         """落盘阶段耗时到 {task_id}_stages.json 并清理内存，返回汇总。"""
         data = self.summary(task_id)
         try:
             if data["stages"]:
-                Path(output_dir).mkdir(parents=True, exist_ok=True)
-                path = Path(output_dir) / f"{task_id}_stages.json"
+                output_path = Path(output_dir) if output_dir else get_traces_dir()
+                output_path.mkdir(parents=True, exist_ok=True)
+                path = output_path / f"{task_id}_stages.json"
                 path.write_text(
                     json.dumps({"task_id": task_id, **data}, ensure_ascii=False, indent=2),
                     encoding="utf-8",

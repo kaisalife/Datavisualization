@@ -11,7 +11,22 @@ $python = Join-Path $root "backend\python\python.exe"
 $backendLauncher = Join-Path $root "backend\launch.py"
 $backendDir = Join-Path $root "backend"
 $frontend = Join-Path $root "datavisual-winui.exe"
-$logsDir = Join-Path $root "runtime\logs"
+$dataRootFile = Join-Path $root "data-root.txt"
+$dataRoot = ""
+if (Test-Path $dataRootFile) {
+    $dataRoot = (Get-Content -Path $dataRootFile -Raw -ErrorAction SilentlyContinue)
+    if ($dataRoot) { $dataRoot = $dataRoot.Trim() }
+}
+if (-not $dataRoot) {
+    # 便携目录没有安装器写入的 data-root.txt 时，默认使用旁边的 data/。
+    $dataRoot = Join-Path $root "data"
+}
+if (-not [IO.Path]::IsPathRooted($dataRoot)) {
+    $dataRoot = Join-Path $root $dataRoot
+}
+New-Item -ItemType Directory -Force -Path $dataRoot | Out-Null
+$env:DATAVISUAL_DATA_ROOT = [IO.Path]::GetFullPath($dataRoot)
+$logsDir = Join-Path $env:DATAVISUAL_DATA_ROOT "logs"
 $startedBackend = $false
 $backendProc = $null
 $splash = $null

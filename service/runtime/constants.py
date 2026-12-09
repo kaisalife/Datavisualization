@@ -33,6 +33,17 @@ def get_charts_dir() -> Path:
     return _PROJECT_ROOT / "runtime" / "charts"
 
 
+def get_traces_dir() -> Path:
+    """trace / stage 汇总落盘目录。
+
+    读 TEMP_TRACES_DIR env，默认 <项目根>/runtime/traces。
+    """
+    override = os.getenv("TEMP_TRACES_DIR", "").strip()
+    if override:
+        return Path(override)
+    return _PROJECT_ROOT / "runtime" / "traces"
+
+
 def get_vision_cache_dir() -> Path:
     """多模态抽表结果缓存目录。
 

@@ -17,6 +17,17 @@ Python、Rust、Node.js，也不需要手动开两个进程。
 powershell -ExecutionPolicy Bypass -File packaging\build_release.ps1
 ```
 
+也可以在打包时指定默认安装目录和数据/缓存目录：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File packaging\build_release.ps1 `
+  -InstallDir "D:\Apps\DataVisual" `
+  -DataDir "D:\DataVisualData"
+```
+
+安装器仍会显示目录选择页，用户可以在安装时改成自己的路径；数据目录会写入
+安装目录下的 `data-root.txt`，后端启动时统一使用它。
+
 产物：
 
 ```
@@ -42,6 +53,9 @@ dist/
   `http://127.0.0.1:5000/api/health` 就绪，再打开 WinUI。
 - 关闭前端时，launcher 会停止本次启动的后端；如果检测到已有后端在运行，
   则直接复用，不会误杀外部进程。
+- 数据/缓存统一放在安装器写入的 `data-root.txt` 目录；如果直接在便携目录运行而没有
+  这个文件，默认使用 `data/`。上传、数据集、图表、trace、会话数据库、视觉缓存、
+  文本缓存和 echarts 缓存都会跟随这个目录。
 - 首次启动的模型配置和使用引导在前端里完成，不需要改 `.env`。
 
 ## 当前打包的取舍
