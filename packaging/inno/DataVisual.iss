@@ -55,20 +55,35 @@ Filename: "{app}\launch.vbs"; Description: "启动 {#MyAppName}"; Flags: nowait 
 [UninstallRun]
 Filename: "{sys}\taskkill.exe"; Parameters: "/IM {#MyAppExeName} /F"; Flags: runhidden; RunOnceId: "StopFrontend"
 
+[UninstallDelete]
+Type: filesandordirs; Name: "{app}\backend"
+Type: files; Name: "{app}\data-root.txt"
+Type: filesandordirs; Name: "{app}\datavisual-winui.exe.WebView2"
+
+[Registry]
+Root: HKCU; Subkey: "Software\DataVisual"; ValueType: string; ValueName: "DataRoot"; ValueData: "{code:GetDataRootForRegistry}"; Flags: uninsdeletevalue
+
 [Code]
 var
   DataDirPage: TInputDirWizardPage;
 
 function GetExistingDataDir(): String;
 var
-  Saved: AnsiString;
+  Saved: String;
 begin
   Result := '';
-  if FileExists(ExpandConstant('{app}\data-root.txt')) then
-  begin
-    if LoadStringFromFile(ExpandConstant('{app}\data-root.txt'), Saved) then
-      Result := Trim(Saved);
-  end;
+  // 不能用 {app}：InitializeWizard 阶段该常量还没有初始化。
+  // 上一次安装的数据目录从 HKCU 读取，首次安装则回落到默认宏。
+  if RegQueryStringValue(HKCU, 'Software\DataVisual', 'DataRoot', Saved) then
+    Result := Trim(Saved);
+end;
+
+function GetDataRootForRegistry(Param: String): String;
+begin
+  if DataDirPage <> nil then
+    Result := DataDirPage.Values[0]
+  else
+    Result := ExpandConstant('{#MyDefaultDataDir}');
 end;
 
 procedure InitializeWizard();
