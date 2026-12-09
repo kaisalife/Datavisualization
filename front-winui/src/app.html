@@ -20,6 +20,7 @@
         <span id="backendStatusText">检查连接…</span>
       </button>
       <span id="status-bar" style="font-size:11px;color:var(--text-secondary);margin-right:4px">就绪</span>
+      <button class="icon-btn" id="onboardingHelpBtn" onclick="openOnboarding()" data-tip="使用引导（可重复观看）" aria-label="打开使用引导"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 1 1 5.4 1.9c-.7.8-1.5 1.3-2.5 1.9-.6.4-.9 1-.9 1.7v.2"/><line x1="12" y1="17.5" x2="12" y2="17.6"/></svg></button>
       <button class="icon-btn" onclick="sendToRust('openChartsDir',{})" data-tip="打开图表文件夹" aria-label="打开图表文件夹"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></button>
       <button class="icon-btn" onclick="openSettings()" data-tip="设置：模型、后端地址与数据库" aria-label="设置"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
       <div class="avatar">K</div>
@@ -513,6 +514,118 @@
       <button type="button" class="btn btn-ghost" id="tbDeleteTemplate" style="margin-right:auto;display:none;color:var(--error)" onclick="deleteCustomTemplate()">删除当前模板</button>
       <button type="button" class="btn btn-ghost" onclick="resetThemeBuilder()">恢复默认</button>
       <button type="button" class="btn btn-primary" onclick="applyCustomTheme()">保存并应用</button>
+    </div>
+  </div>
+</div>
+
+<div class="settings-modal onboarding-modal" id="onboardingModal" onclick="if(event.target===this)closeOnboarding()">
+  <div class="settings-modal-inner onboarding-inner" role="dialog" aria-modal="true" aria-labelledby="onboardingTitle" onclick="event.stopPropagation()">
+    <div class="settings-header">
+      <div>
+        <div class="settings-title" id="onboardingTitle">欢迎使用 DataVisual</div>
+        <div class="settings-subtitle">第一次使用，按 4 步完成；之后可从顶部 ? 重新观看。</div>
+      </div>
+      <button class="modal-close" type="button" onclick="closeOnboarding()" data-tip="关闭引导（Esc）" aria-label="关闭使用引导">×</button>
+    </div>
+    <div class="onboarding-progress" id="onboardingProgress" aria-label="引导进度">
+      <span class="onboarding-dot active" data-onboarding-step="0"><b>1</b> 配置模型</span>
+      <span class="onboarding-dot" data-onboarding-step="1"><b>2</b> 添加数据</span>
+      <span class="onboarding-dot" data-onboarding-step="2"><b>3</b> 描述需求</span>
+      <span class="onboarding-dot" data-onboarding-step="3"><b>4</b> 查看与优化</span>
+    </div>
+    <div class="onboarding-body">
+      <section class="onboarding-step active" data-onboarding-step="0">
+        <div class="onboarding-hero">
+          <div class="onboarding-hero-icon" aria-hidden="true">🤖</div>
+          <div>
+            <h3>先连接一个 AI 模型</h3>
+            <p>模型负责理解数据、选择图表和生成代码。没有模型时，欢迎页会提示你先配置。</p>
+          </div>
+        </div>
+        <div class="onboarding-provider-grid">
+          <button type="button" class="onboarding-provider active" id="onboardingProviderDeepseek" onclick="selectOnboardingProvider('deepseek')">
+            <strong>DeepSeek 官方</strong>
+            <span>URL 已预填，只需填 API Key</span>
+          </button>
+          <button type="button" class="onboarding-provider" id="onboardingProviderCustom" onclick="selectOnboardingProvider('custom')">
+            <strong>自定义兼容接口</strong>
+            <span>OpenAI 兼容网关 / 私有部署</span>
+          </button>
+        </div>
+        <div id="onboardingDeepseekFields">
+          <label class="onboarding-field">DeepSeek API Key
+            <input class="form-input" type="password" id="onboardingDeepseekKey" placeholder="sk-..." autocomplete="off">
+          </label>
+          <div class="onboarding-note">API 地址已设为 <code>https://api.deepseek.com</code>，模型使用 <code>deepseek-flash</code>。在 DeepSeek 开放平台创建 Key 后填到上面即可。</div>
+        </div>
+        <div id="onboardingCustomFields" style="display:none">
+          <div class="onboarding-field-grid">
+            <label class="onboarding-field">配置名称<input class="form-input" id="onboardingCustomName" placeholder="例如：公司私有模型"></label>
+            <label class="onboarding-field">模型名称<input class="form-input" id="onboardingCustomModel" placeholder="例如：deepseek-v4.1-flash"></label>
+          </div>
+          <label class="onboarding-field">API URL<input class="form-input" id="onboardingCustomUrl" placeholder="https://gateway.example.com/v1"></label>
+          <label class="onboarding-field">API Key（可选）<input class="form-input" type="password" id="onboardingCustomKey" placeholder="sk-..." autocomplete="off"></label>
+        </div>
+        <div class="onboarding-model-status" id="onboardingModelStatus" role="status"></div>
+      </section>
+
+      <section class="onboarding-step" data-onboarding-step="1">
+        <div class="onboarding-hero">
+          <div class="onboarding-hero-icon" aria-hidden="true">📁</div>
+          <div>
+            <h3>把数据交给它</h3>
+            <p>支持 CSV / Excel / JSON / 图片 / PDF，也支持数据库和 API。文件只在本地服务处理。</p>
+          </div>
+        </div>
+        <div class="onboarding-action-row">
+          <button type="button" class="btn btn-primary" onclick="sendToRust('attachFile',{})">选择数据文件</button>
+          <button type="button" class="btn btn-ghost" onclick="useSampleData()">试用示例销售数据</button>
+        </div>
+        <div class="onboarding-note">不知道用什么数据？直接点「试用示例销售数据」，会自动准备一份 12 个月的销售表。数据库/API 可在右上角设置里配置。</div>
+        <div class="onboarding-checklist">
+          <div><b>✓</b> 支持拖拽文件，也可以把截图直接 Ctrl+V 粘进来</div>
+          <div><b>✓</b> 图片和扫描版 PDF 会走多模态抽表</div>
+          <div><b>✓</b> 大表会先做行数/单元格上限检查</div>
+        </div>
+      </section>
+
+      <section class="onboarding-step" data-onboarding-step="2">
+        <div class="onboarding-hero">
+          <div class="onboarding-hero-icon" aria-hidden="true">💬</div>
+          <div>
+            <h3>用一句话描述你要的图</h3>
+            <p>不用写代码。说清楚时间、指标和想要的表达方式即可，例如“按月看销售额和利润趋势”。</p>
+          </div>
+        </div>
+        <div class="onboarding-example-list">
+          <button type="button" class="onboarding-example" data-onboarding-prompt="分析这份示例销售数据，生成月度销售额与利润趋势折线图，并标出销售额最高的月份">“生成月度销售额与利润趋势折线图，并标出峰值月份”</button>
+          <button type="button" class="onboarding-example" data-onboarding-prompt="按地区对比销售额，找出贡献最高的前 5 个地区">“按地区对比销售额，找出 Top 5”</button>
+          <button type="button" class="onboarding-example" data-onboarding-prompt="分析销售额由哪些部分构成，用占比图展示利润和其他成本的组成">“用占比图展示销售额的构成”</button>
+        </div>
+        <div class="onboarding-note">点一个示例会填入输入框；你也可以自己写。Enter 发送，Shift+Enter 换行。</div>
+      </section>
+
+      <section class="onboarding-step" data-onboarding-step="3">
+        <div class="onboarding-hero">
+          <div class="onboarding-hero-icon" aria-hidden="true">📈</div>
+          <div>
+            <h3>生成后还能继续调整</h3>
+            <p>图表卡片支持全屏查看、优化、导出和定位；右侧资产页会保留每次优化版本。</p>
+          </div>
+        </div>
+        <div class="onboarding-checklist">
+          <div><b>查看</b> 打开完整图表，可下载明细 CSV 或导出 HTML</div>
+          <div><b>优化</b> 只重跑这张图，例如“改成双 Y 轴”“标题换成 2025 年”</div>
+          <div><b>资产</b> 按对话聚合图表和版本，可批量导出</div>
+        </div>
+        <div class="onboarding-replay-note">🌱 这份引导可以随时点顶部 <b>?</b> 重看，不影响已有对话和图表。</div>
+      </section>
+    </div>
+    <div class="settings-footer onboarding-footer">
+      <button type="button" class="btn btn-ghost" id="onboardingBack" onclick="onboardingPrev()">上一步</button>
+      <span class="onboarding-footer-hint" id="onboardingFooterHint">先配置模型，再开始生成第一张图。</span>
+      <button type="button" class="btn btn-ghost" id="onboardingSkip" onclick="closeOnboarding()">跳过</button>
+      <button type="button" class="btn btn-primary" id="onboardingNext" onclick="onboardingNext()">保存并继续</button>
     </div>
   </div>
 </div>

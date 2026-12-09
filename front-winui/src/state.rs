@@ -10,6 +10,9 @@ pub(crate) struct UiState {
     /// 自定义模板原样保存为 JSON，结构由前端维护，Rust 侧只负责存取。
     #[serde(default)]
     pub(crate) custom_chart_templates: Vec<serde_json::Value>,
+    /// 首次启动引导是否已看过；关闭/完成后为 true，仍可从头部按钮重看。
+    #[serde(default)]
+    pub(crate) onboarding_seen: bool,
 }
 
 impl UiState {

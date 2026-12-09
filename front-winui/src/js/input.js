@@ -290,6 +290,7 @@ let _themeBuilderOpen = false;
 let _customTemplates = [];
 let _editingTemplateId = '';
 let _uiStateDirty = false;
+let _onboardingSeen = false;
 
 function _customTemplateId(value) {
   const text = String(value || '');
@@ -316,8 +317,19 @@ function _persistUiState() {
     sendToRust('saveUiState', {
       chartTemplate: state.chartTemplate || '',
       customTemplates: _customTemplates,
+      onboardingSeen: !!_onboardingSeen,
     });
   }
+}
+
+function _maybeOpenOnboarding() {
+  if (_onboardingSeen || _uiStateDirty) return;
+  setTimeout(() => {
+    if (_onboardingSeen) return;
+    const modal = document.getElementById('onboardingModal');
+    if (modal && modal.classList.contains('show')) return;
+    if (typeof openOnboarding === 'function') openOnboarding();
+  }, 500);
 }
 
 // Rust 读取 ui_state.json 后回调；浏览器直接打开 app.html 时没有这个回调，
@@ -327,13 +339,17 @@ window.app.loadUiState = function (jsonStr) {
   let data;
   try { data = JSON.parse(jsonStr); } catch (e) { return; }
   if (!data || typeof data !== 'object') return;
+  _onboardingSeen = data.onboardingSeen === true;
   const hasTemplates = Array.isArray(data.customTemplates);
   if (hasTemplates) {
     _customTemplates = data.customTemplates
       .filter(item => item && item.id && item.template)
       .slice(0, 50);
   }
-  if (!data.chartTemplate && !hasTemplates) return;
+  if (!data.chartTemplate && !hasTemplates) {
+    _maybeOpenOnboarding();
+    return;
+  }
   let value = String(data.chartTemplate || '');
   if (value) {
     const customId = _customTemplateId(value);
@@ -365,6 +381,7 @@ window.app.loadUiState = function (jsonStr) {
   _renderCustomTemplateOptions();
   const select = document.getElementById('chart-template-select');
   if (select) select.value = state.chartTemplate;
+  _maybeOpenOnboarding();
 };
 
 function _renderCustomTemplateOptions() {

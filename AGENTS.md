@@ -147,6 +147,19 @@ $env:BACKEND_URL="http://localhost:5000"
    Rust 解码（上限 8MB）后写到 `%TEMP%\datavisual_clipboard`，再回调 `window.app.addClipboardFile(path)`
    加入文件列表。剪贴板同时带文本（Excel/网页复制单元格）且在输入框内粘贴时，保留正常文本粘贴。
 
+### 首次使用引导与模型预设（`onboarding.js`）
+
+- 首次启动由 `window.app.loadUiState` 读取 `onboarding_seen`，未看过时自动打开
+  `#onboardingModal`；关闭/完成会写回 `UiState`，顶部 `?` 按钮可重复观看。
+- 引导分 4 步：配置模型 → 添加数据 → 描述需求 → 查看/优化。模型步骤内置
+  **DeepSeek 官方**（URL 固定为 `https://api.deepseek.com`，模型 `deepseek-flash`，
+  只填 Key）和 **自定义兼容接口**（名称/URL/模型/Key）。保存走现有
+  `syncModelConfigs`，不另建凭证通道。
+- 启动时 `handle_load_history` 会把已保存的 `model_configs` 同步到前端，否则
+  重看引导时识别不到当前启用模型。引导的 `onboarding_seen` 与图表模板共用
+  `front-winui/ui_state.json`，不要塞进 settings.json。
+- 引导只负责“让用户完成第一次”，不应阻塞主界面；关闭后仍可从顶部 `?` 打开。
+
 ### 前端性能与交互（改 JS 前先读）
 
 - **默认窗口 1200×700**：目标机器有 1366×768，`component.rs` 里不要改回 1200×800，否则底部输入区会超出屏幕。
@@ -212,6 +225,32 @@ $env:BACKEND_URL="http://localhost:5000"
 - 交互可访问性：`:focus-visible` 焦点环、`prefers-reduced-motion` 减少动画、图标按钮带 `aria-label`。
   图表卡片、建议卡片支持 Enter/Space；日志/轨迹折叠按钮用 `aria-expanded` 同步状态。
   没有前端热重载，改完 JS/CSS/HTML 必须重新 `cargo build --target x86_64-pc-windows-gnu`。
+
+## 打包与安装（Inno Setup）
+
+最终交付形态是 **一个 Inno Setup 安装包**，目标机不要求 Python/Rust：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File packaging\build_release.ps1
+```
+
+- `packaging/build_release.ps1`：cargo release 构建 → 准备 Windows App Runtime →
+  复制 portable backend（基础 Python + `.venv\Lib\site-packages` + 项目源码）→
+  调 `ISCC.exe` 编译安装包。`-SkipBackend` / `-SkipInstaller` 用于快速验证前端。
+- 安装包脚本：`packaging/inno/DataVisual.iss`；快捷方式指向根目录 `launch.vbs`。
+  `launch.vbs` 隐藏启动 `launch.ps1`：先起内置后端并轮询 `/api/health`，再开
+  WinUI；关闭前端时终止本次启动的后端。已有后端会复用，不误杀。
+- 后端便携入口是 `packaging/backend/launch.py`，它把 `app/` 与 `site-packages/`
+  注入 `sys.path`，子进程（sandbox/MCP）继承 `PYTHONPATH`。
+- **PowerShell 打包脚本必须保存为 UTF-8 with BOM**（本机 5.1 按 GBK 解析无 BOM
+  中文会语法报错）；`.iss` 也保存 BOM。
+- 当前未把 Qwen embedding 模型打进安装包；缺模型时 RAG 降级、普通图表仍可用。
+  需要完整知识库时把模型放到 `backend/app/RAG/models` 并配置 `QWEN_EMBEDDING_PATH`。
+- 因为复制本机 `.venv` 的 `site-packages`（约 2GB），安装包较大；正式发布可另做
+  Lite（无 torch/RAG）版本。最终在**干净 Windows x64** 上验证首次启动、引导、
+  DeepSeek 配置和示例出图。
+- 本机不一定安装 Inno Setup；没有 `ISCC.exe` 时脚本只生成 `dist/release` 并提示，
+  不会伪报安装包成功。
 
 ## 依赖约束（不要随手升级）
 

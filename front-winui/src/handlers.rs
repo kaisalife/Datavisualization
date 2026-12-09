@@ -1081,6 +1081,7 @@ impl MainModel {
         let payload = serde_json::json!({
             "chartTemplate": state.chart_template,
             "customTemplates": state.custom_chart_templates,
+            "onboardingSeen": state.onboarding_seen,
         });
         let json = serde_json::to_string(&payload).unwrap_or_else(|_| "{}".to_string());
         self.js(&format!(
@@ -1108,9 +1109,14 @@ impl MainModel {
             .cloned()
             .unwrap_or_default();
         custom_templates.truncate(50);
+        let onboarding_seen = data
+            .get("onboardingSeen")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
         let state = UiState {
             chart_template,
             custom_chart_templates: custom_templates,
+            onboarding_seen,
         };
         if let Err(e) = state.save() {
             self.js_show_toast(&format!("保存模板库失败: {}", e), "error");
@@ -1137,6 +1143,11 @@ impl MainModel {
         // JS 初始化后首次请求，同步数据库配置和模型就绪状态到前端
         let configs = self.settings.db_configs.clone();
         self.js_set_db_configs(&configs);
+        // 设置面板打开时才渲染模型列表，但首次引导要在启动时识别当前模型。
+        let model_configs = self.settings.model_configs.clone();
+        if !model_configs.is_empty() {
+            self.js_set_model_configs(&model_configs);
+        }
         self.notify_model_status();
         let client = self.client.clone();
         let sender = sender.clone();

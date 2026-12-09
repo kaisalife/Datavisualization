@@ -44,6 +44,7 @@ impl Component for MainModel {
             include_str!("js/sidebar.js"),
             include_str!("js/settings.js"),
             include_str!("js/input.js"),
+            include_str!("js/onboarding.js"),
             include_str!("js/api.js"),
             include_str!("js/trace.js"),
             include_str!("js/preview.js"),

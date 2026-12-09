@@ -285,7 +285,7 @@ function acceptPromptDialog() {
 function cancelPromptDialog() { settlePromptDialog(null); }
 
 function _topmostOverlayEl() {
-  const ids = ['confirmModal', 'promptModal', 'themeBuilderModal', 'skillPickerModal', 'skillManagerModal', 'chartViewer', 'dataPreviewModal', 'settingsModal', 'dbSelectorModal', 'apiConfigModal'];
+  const ids = ['confirmModal', 'promptModal', 'onboardingModal', 'themeBuilderModal', 'skillPickerModal', 'skillManagerModal', 'chartViewer', 'dataPreviewModal', 'settingsModal', 'dbSelectorModal', 'apiConfigModal'];
   for (const id of ids) {
     const el = document.getElementById(id);
     if (!el) continue;
@@ -312,6 +312,7 @@ function _overlayVisible(id) {
 function closeTopmostOverlay() {
   if (_overlayVisible('confirmModal')) return cancelConfirm(), true;
   if (_overlayVisible('promptModal')) return cancelPromptDialog(), true;
+  if (_overlayVisible('onboardingModal') && typeof closeOnboarding === 'function') return closeOnboarding(), true;
   if (_overlayVisible('themeBuilderModal') && typeof closeThemeBuilder === 'function') return closeThemeBuilder(), true;
   if (_overlayVisible('skillPickerModal') && typeof closeSkillPicker === 'function') return closeSkillPicker(), true;
   if (_overlayVisible('skillManagerModal') && typeof closeSkillManager === 'function') return closeSkillManager(), true;
