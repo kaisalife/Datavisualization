@@ -256,8 +256,9 @@ powershell -ExecutionPolicy Bypass -File packaging\build_release.ps1
 - 因为复制本机 `.venv` 的 `site-packages`（约 2GB），安装包较大；正式发布可另做
   Lite（无 torch/RAG）版本。最终在**干净 Windows x64** 上验证首次启动、引导、
   DeepSeek 配置和示例出图。
-- 本机不一定安装 Inno Setup；没有 `ISCC.exe` 时脚本只生成 `dist/release` 并提示，
-  不会伪报安装包成功。
+- 本机已用 **Inno Setup 7.1.1**（`%LOCALAPPDATA%\Programs\Inno Setup 7\ISCC.exe`）
+  编译并静默安装/卸载验证过；没有 `ISCC.exe` 时脚本只生成 `dist/release` 并提示，
+  不会伪报安装包成功。`Setup.exe` 当前未代码签名，分发前需自行签名。
 
 ## 依赖约束（不要随手升级）
 
