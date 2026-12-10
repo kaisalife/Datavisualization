@@ -50,6 +50,8 @@ def _configure_data_root() -> Path:
         data_root = (BASE / data_root).resolve()
     data_root.mkdir(parents=True, exist_ok=True)
     os.environ["DATAVISUAL_DATA_ROOT"] = str(data_root)
+    # 桌面版只服务本机，绑定 loopback 可避免 Windows 防火墙首次启动弹窗。
+    os.environ.setdefault("FLASK_HOST", "127.0.0.1")
 
     # 预置 echarts 资产，避免用户第一次出图还依赖 CDN。
     asset_src = APP_DIR / "runtime" / "assets" / "echarts"

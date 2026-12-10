@@ -242,11 +242,16 @@ powershell -ExecutionPolicy Bypass -File packaging\build_release.ps1
   WinUI；关闭前端时终止本次启动的后端。已有后端会复用，不误杀。
 - **安装路径/数据目录可配置**：Inno 标准目录页选安装位置；自定义页选数据/缓存目录
   （默认 `%LOCALAPPDATA%\DataVisualData`），写入安装目录的 `data-root.txt`。
-  `build_release.ps1 -InstallDir/-DataDir` 可覆盖默认值。`launch.ps1` 把
-  `DATAVISUAL_DATA_ROOT` 传给后端；`launch.py` 统一下发
-  `TEMP_UPLOAD_DIR/TEMP_DATASETS_DIR/TEMP_TRACES_DIR/CHARTS_DIR/VISION_CACHE_DIR/
-  LLM_TEXT_CACHE_DIR/CHART_ASSETS_DIR/CHROMA_DB_PATH/CONVERSATION_DB_PATH/
-  TASK_METRICS_PATH/LOG_PATH`，安装目录只放程序，不写用户数据。
+  `build_release.ps1 -InstallDir/-DataDir` 可覆盖默认值；静默安装可用
+  `/DIR=` 和 `/DATA=`。`launch.ps1` 把 `DATAVISUAL_DATA_ROOT` 传给后端；
+  `launch.py` 统一下发 `TEMP_UPLOAD_DIR/TEMP_DATASETS_DIR/TEMP_TRACES_DIR/CHARTS_DIR/
+  VISION_CACHE_DIR/LLM_TEXT_CACHE_DIR/CHART_ASSETS_DIR/CHROMA_DB_PATH/
+  CONVERSATION_DB_PATH/TASK_METRICS_PATH/LOG_PATH`，安装目录只放程序，不写用户数据。
+- **桌面版后端只监听 127.0.0.1**（`launch.py` 设 `FLASK_HOST`），避免 Windows 防火墙
+  首次启动弹窗；需要局域网访问时显式改环境变量。
+- **安装版 settings/ui_state 放 `%APPDATA%\DataVisual`**，不写在安装目录；这样安装到
+  Program Files 等只读目录也能保存模型配置，卸载不会误删配置。源码模式仍优先用
+  含 Cargo.toml 的项目根 settings.json。
 - 后端便携入口是 `packaging/backend/launch.py`，它把 `app/` 与 `site-packages/`
   注入 `sys.path`，子进程（sandbox/MCP）继承 `PYTHONPATH`。
 - **PowerShell 打包脚本必须保存为 UTF-8 with BOM**（本机 5.1 按 GBK 解析无 BOM

@@ -104,6 +104,7 @@ if (-not $SkipBackend) {
 # Model credentials are configured in the desktop app and supplied per task.
 PYTHONUTF8=1
 PYTHONIOENCODING=utf-8
+FLASK_HOST=127.0.0.1
 "@
     New-Item -ItemType Directory -Force -Path (Join-Path $appDir "runtime\logs") | Out-Null
     Set-Content -Path (Join-Path $appDir ".env") -Value $envText -Encoding UTF8

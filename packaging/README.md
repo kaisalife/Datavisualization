@@ -28,6 +28,15 @@ powershell -ExecutionPolicy Bypass -File packaging\build_release.ps1 `
 安装器仍会显示目录选择页，用户可以在安装时改成自己的路径；数据目录会写入
 安装目录下的 `data-root.txt`，后端启动时统一使用它。
 
+静默安装也可以覆盖数据目录：
+
+```powershell
+DataVisual-Setup-0.1.0.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- `
+  /DIR="D:\Apps\DataVisual" /DATA="D:\DataVisualData"
+```
+
+桌面版本默认只监听 `127.0.0.1:5000`，不会触发 Windows 防火墙首次联网提示。
+
 产物：
 
 ```

@@ -34,6 +34,9 @@ impl UiState {
 
     pub(crate) fn save(&self) -> std::result::Result<(), String> {
         let path = Self::file_path().ok_or_else(|| "无法定位 ui_state.json".to_string())?;
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
         let json = serde_json::to_string_pretty(self).map_err(|e| e.to_string())?;
         std::fs::write(path, json).map_err(|e| e.to_string())
     }
@@ -119,7 +122,16 @@ impl AppSettings {
                 None => break,
             }
         }
-        // 回退：exe 同级目录
+        // 安装版没有 Cargo.toml：配置写到当前用户的 APPDATA，避免安装目录被
+        // 选到 Program Files 等只读位置后模型配置无法保存；也避免升级/卸载丢配置。
+        if let Some(appdata) = std::env::var_os("APPDATA") {
+            return Some(
+                std::path::PathBuf::from(appdata)
+                    .join("DataVisual")
+                    .join("settings.json"),
+            );
+        }
+        // 最后回退：exe 同级目录
         Some(exe_dir.join("settings.json"))
     }
 
@@ -144,6 +156,9 @@ impl AppSettings {
             if !path.exists() {
                 if let Some(old) = Self::legacy_file_path() {
                     if old.exists() && old != path {
+                        if let Some(parent) = path.parent() {
+                            let _ = std::fs::create_dir_all(parent);
+                        }
                         if std::fs::copy(&old, &path).is_ok() {
                             if let Ok(content) = std::fs::read_to_string(&path) {
                                 if let Ok(settings) = serde_json::from_str::<AppSettings>(&content) {
@@ -159,7 +174,10 @@ impl AppSettings {
     }
 
     pub(crate) fn save(&self) -> std::result::Result<(), String> {
-        let path = Self::file_path().ok_or_else(|| "无法获取 exe 路径".to_string())?;
+        let path = Self::file_path().ok_or_else(|| "无法读取配置路径".to_string())?;
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
         let json = serde_json::to_string_pretty(self).map_err(|e| e.to_string())?;
         std::fs::write(&path, json).map_err(|e| e.to_string())
     }

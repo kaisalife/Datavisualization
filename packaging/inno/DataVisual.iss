@@ -86,9 +86,27 @@ begin
     Result := ExpandConstant('{#MyDefaultDataDir}');
 end;
 
+function GetDataDirFromCommandLine(): String;
+var
+  I: Integer;
+  P: String;
+begin
+  Result := '';
+  for I := 1 to ParamCount do
+  begin
+    P := ParamStr(I);
+    if Pos('/DATA=', Uppercase(P)) = 1 then
+    begin
+      Result := Copy(P, 7, Length(P));
+      Exit;
+    end;
+  end;
+end;
+
 procedure InitializeWizard();
 var
   DefaultDataDir: String;
+  CmdDataDir: String;
 begin
   DataDirPage := CreateInputDirPage(
     wpSelectDir,
@@ -102,6 +120,9 @@ begin
   DefaultDataDir := GetExistingDataDir();
   if DefaultDataDir = '' then
     DefaultDataDir := ExpandConstant('{#MyDefaultDataDir}');
+  CmdDataDir := GetDataDirFromCommandLine();
+  if CmdDataDir <> '' then
+    DefaultDataDir := CmdDataDir;
   DataDirPage.Values[0] := DefaultDataDir;
 end;
 

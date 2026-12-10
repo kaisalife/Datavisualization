@@ -12,6 +12,11 @@ $backendLauncher = Join-Path $root "backend\launch.py"
 $backendDir = Join-Path $root "backend"
 $frontend = Join-Path $root "datavisual-winui.exe"
 $dataRootFile = Join-Path $root "data-root.txt"
+
+function Show-LauncherError([string]$message) {
+    Add-Type -AssemblyName System.Windows.Forms | Out-Null
+    [System.Windows.Forms.MessageBox]::Show($message, "DataVisual", "OK", "Error") | Out-Null
+}
 $dataRoot = ""
 if (Test-Path $dataRootFile) {
     $dataRoot = (Get-Content -Path $dataRootFile -Raw -ErrorAction SilentlyContinue)
@@ -24,8 +29,13 @@ if (-not $dataRoot) {
 if (-not [IO.Path]::IsPathRooted($dataRoot)) {
     $dataRoot = Join-Path $root $dataRoot
 }
-New-Item -ItemType Directory -Force -Path $dataRoot | Out-Null
-$env:DATAVISUAL_DATA_ROOT = [IO.Path]::GetFullPath($dataRoot)
+try {
+    New-Item -ItemType Directory -Force -Path $dataRoot | Out-Null
+    $env:DATAVISUAL_DATA_ROOT = [IO.Path]::GetFullPath($dataRoot)
+} catch {
+    Show-LauncherError "无法创建数据目录：$dataRoot`n$($_.Exception.Message)"
+    exit 1
+}
 $logsDir = Join-Path $env:DATAVISUAL_DATA_ROOT "logs"
 $startedBackend = $false
 $backendProc = $null
@@ -38,11 +48,6 @@ function Test-Backend {
     } catch {
         return $false
     }
-}
-
-function Show-LauncherError([string]$message) {
-    Add-Type -AssemblyName System.Windows.Forms | Out-Null
-    [System.Windows.Forms.MessageBox]::Show($message, "DataVisual", "OK", "Error") | Out-Null
 }
 
 try {
