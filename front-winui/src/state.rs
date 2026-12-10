@@ -22,14 +22,39 @@ impl UiState {
         })
     }
 
+    fn legacy_file_path() -> Option<std::path::PathBuf> {
+        std::env::current_exe()
+            .ok()
+            .and_then(|p| p.parent().map(|d| d.join("ui_state.json")))
+    }
+
     pub(crate) fn load() -> Self {
         let Some(path) = Self::file_path() else {
             return Self::default();
         };
-        std::fs::read_to_string(path)
-            .ok()
-            .and_then(|text| serde_json::from_str(&text).ok())
-            .unwrap_or_default()
+        if let Ok(text) = std::fs::read_to_string(&path) {
+            if let Ok(state) = serde_json::from_str(&text) {
+                return state;
+            }
+        }
+        // 旧安装版把 ui_state.json 放在 exe 同级；升级后迁移到 APPDATA。
+        if !path.exists() {
+            if let Some(old) = Self::legacy_file_path() {
+                if old.exists() && old != path {
+                    if let Some(parent) = path.parent() {
+                        let _ = std::fs::create_dir_all(parent);
+                    }
+                    if std::fs::copy(&old, &path).is_ok() {
+                        if let Ok(text) = std::fs::read_to_string(&path) {
+                            if let Ok(state) = serde_json::from_str(&text) {
+                                return state;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Self::default()
     }
 
     pub(crate) fn save(&self) -> std::result::Result<(), String> {
