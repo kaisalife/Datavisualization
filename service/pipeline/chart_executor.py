@@ -19,11 +19,9 @@ logger = get_logger(__name__)
 
 try:
     from prompts.agent_prompt import get_agent_debug_chart_prompt, get_agent_generate_chart_prompt
-    from RAG.RAG_main import get_default_retriever
     from Entity.plan_models import plan_get
 except ImportError:
     from prompts.agent_prompt import get_agent_debug_chart_prompt, get_agent_generate_chart_prompt
-    from RAG.RAG_main import get_default_retriever
     from ..plan_models import plan_get
 
 
@@ -114,6 +112,11 @@ async def execute_chart_plans(
 
     logger.info("初始化 RAG 检索器")
     try:
+        # RAG 导入放函数内：模块级导入会把 torch/chromadb/sentence_transformers
+        # （冷盘 ~90s）拉进 service_main 导入链，预热 core 级和沙箱都会被拖慢；
+        # on_demand 模式首轮生成也不需要 RAG。失败只降级为无参考文档。
+        from RAG.RAG_main import get_default_retriever
+
         rag_retriever = get_default_retriever()
         logger.info("RAG 检索器初始化成功")
     except Exception as e:
