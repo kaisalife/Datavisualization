@@ -98,6 +98,17 @@ if (-not $SkipBackend) {
     }
     Copy-Item (Join-Path $PSScriptRoot "backend\launch.py") $backendDir -Force
 
+    # 打包期预编译字节码：目标机首启不再现场编译 2GB 依赖（实测曾是安装版
+    # "第一次打开特别慢"的主因）。checked-hash 失效模式（PEP 552）按源文件
+    # 哈希判定 pyc 有效性，安装后时间戳变化不会导致 pyc 失效重编译。
+    # 必须用打包里的同一解释器编译，保证字节码魔数一致。
+    Write-Host "预编译字节码（compileall，约 1-3 分钟）..." -ForegroundColor Yellow
+    $compileOutput = & (Join-Path $pythonDir "python.exe") -m compileall -q --invalidation-mode checked-hash $pythonDir $siteDir $appDir 2>&1
+    if ($LASTEXITCODE -ne 0) {
+        Write-Warning "compileall 退出码 $LASTEXITCODE（个别文件编译失败会跳过，不阻断打包）"
+        $compileOutput | Select-Object -Last 5 | ForEach-Object { Write-Warning "$_" }
+    }
+
     # 打包环境只放非敏感默认值；模型 Key 由前端设置经任务请求下发。
     $envText = @"
 # Packaged DataVisual backend defaults.

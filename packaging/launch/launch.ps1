@@ -99,7 +99,7 @@ try {
             }
             if ($backendProc.HasExited) { break }
             [System.Windows.Forms.Application]::DoEvents()
-            Start-Sleep -Milliseconds 800
+            Start-Sleep -Milliseconds 250
         }
 
         if (-not $ready) {
