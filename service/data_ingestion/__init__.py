@@ -8,11 +8,45 @@
 
     profile = await ingest(DataSource(kind="file", path="data.csv"))
     # profile.series_catalog.by_id("data.指标A") 取某条语义 series
+
+**不要在包初始化时急切 import router/readers**：api.source_config 只为
+`sql_safety` 这一个纯标准库轻量模块就触发本包初始化；曾经在这里急切导入
+router → 全部 readers → pandas/openpyxl，让服务启动白付 ~1.7s。
+现在用 PEP 562 惰性加载，只有真正访问门面属性时才导入对应模块。
 """
 
-from service.data_ingestion.models import DataProfile, DataSource, RawTable
-from service.data_ingestion.router import build_file_options, ingest, ingest_files
-from service.data_ingestion.series.models import SemanticSeries, SeriesCatalog
+from __future__ import annotations
+
+from typing import Any
+
+_LAZY_ATTRS = {
+    "DataProfile": ("service.data_ingestion.models", "DataProfile"),
+    "DataSource": ("service.data_ingestion.models", "DataSource"),
+    "RawTable": ("service.data_ingestion.models", "RawTable"),
+    "build_file_options": ("service.data_ingestion.router", "build_file_options"),
+    "ingest": ("service.data_ingestion.router", "ingest"),
+    "ingest_files": ("service.data_ingestion.router", "ingest_files"),
+    "SemanticSeries": ("service.data_ingestion.series.models", "SemanticSeries"),
+    "SeriesCatalog": ("service.data_ingestion.series.models", "SeriesCatalog"),
+}
+
+
+def __getattr__(name: str) -> Any:
+    """惰性导入门面属性（PEP 562）；导入失败时抛 ImportError。"""
+    if name not in _LAZY_ATTRS:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+    import importlib
+
+    module_name, attr = _LAZY_ATTRS[name]
+    value = getattr(importlib.import_module(module_name), attr)
+    globals()[name] = value
+    return value
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | set(_LAZY_ATTRS))
+
 
 __all__ = [
     "DataProfile",

@@ -10,8 +10,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from service.data_ingestion.series.shape import format_shape_summary, suggest_chart_types
-
 
 @dataclass
 class SemanticSeries:
@@ -75,7 +73,13 @@ class SeriesCatalog:
 
         老 manifest 没有 shape 时只给 axis_kind 级建议；新 manifest 由
         splitter 在落盘时写入 extra_semantics.shape，规划阶段无需再读 parquet。
+        shape 模块导入放函数内：models 被 api 启动路径引用，不要连带 pandas。
         """
+        from service.data_ingestion.series.shape import (
+            format_shape_summary,
+            suggest_chart_types,
+        )
+
         items: list[dict[str, Any]] = []
         for s in self.series:
             shape = (s.extra_semantics or {}).get("shape") or {}

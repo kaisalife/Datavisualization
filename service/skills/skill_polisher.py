@@ -14,8 +14,7 @@ from __future__ import annotations
 
 import os
 import re
-
-from langchain_core.prompts import ChatPromptTemplate
+from typing import TYPE_CHECKING
 
 from service.observability import get_logger
 from service.monitoring.llm_usage import track_llm_usage
@@ -26,6 +25,9 @@ from service.skills.user_skills import (
     _parse_skill_from_text,
     _parse_skill_text,
 )
+
+if TYPE_CHECKING:
+    from langchain_core.prompts import ChatPromptTemplate
 
 logger = get_logger("skills.polish")
 
@@ -96,8 +98,14 @@ SKILL_POLISH_HUMAN_PROMPT = """技能名（frontmatter 的 name 必须逐字使�
 """
 
 
-def build_polish_prompt() -> ChatPromptTemplate:
-    """构造润色 prompt 模板。"""
+def build_polish_prompt() -> "ChatPromptTemplate":
+    """构造润色 prompt 模板。
+
+    langchain 导入放在函数内：本模块被 ``api.skills_api`` 在启动期导入，
+    模块级导入会让服务启动白付 ~1.6s（润色是低频交互）。
+    """
+    from langchain_core.prompts import ChatPromptTemplate
+
     return ChatPromptTemplate([
         ("system", SKILL_POLISH_SYSTEM_PROMPT),
         ("human", SKILL_POLISH_HUMAN_PROMPT),

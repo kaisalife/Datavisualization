@@ -18,15 +18,10 @@ import zipfile
 from pathlib import Path
 from urllib.parse import quote
 
-import pandas as pd
 from flask import Blueprint, Response, jsonify, request
 from Entity import ErrorResponse
 from api.common import check_api_key, get_upload_dir, monitor_response
 from api.source_config import parse_json_object, validate_source_configs
-
-from service.data_ingestion.limits import DataTooLargeError
-from service.data_ingestion.series.models import SeriesCatalog
-from service.data_ingestion.series_manager import get_datasets_root
 
 data_bp = Blueprint("data", __name__, url_prefix="/api")
 
@@ -50,6 +45,8 @@ def data_profile():
           model_url / model_api_key（可选）：多模态抽表用的模型凭证
     响应: {"profile": {...}, "file_count": N}
     """
+    from service.data_ingestion.limits import DataTooLargeError
+
     auth_error = check_api_key()
     if auth_error:
         return auth_error
@@ -309,8 +306,13 @@ def _raw_manifest(session_dir: Path) -> list[dict]:
     return data if isinstance(data, list) else []
 
 
-def _raw_frame(session_dir: Path, index: int) -> pd.DataFrame | None:
-    """读取原始表 parquet；文件必须位于会话的 raw 目录内。"""
+def _raw_frame(session_dir: Path, index: int):
+    """读取原始表 parquet；文件必须位于会话的 raw 目录内。
+
+    pandas 导入放在函数内：启动期不要为导出路径白付 ~1.1s。
+    """
+    import pandas as pd
+
     raw_dir = (session_dir / "raw").resolve()
     path = (raw_dir / f"raw_{index}.parquet").resolve()
     if path.parent != raw_dir or not path.is_file():
@@ -413,8 +415,9 @@ def export_series():
             ), 400
         return _export_raw(session_dir, raw)
 
-    catalog = SeriesCatalog.from_manifest(str(session_dir))
+    from service.data_ingestion.series.models import SeriesCatalog
 
+    catalog = SeriesCatalog.from_manifest(str(session_dir))
     if series_id:
         series = catalog.by_id(series_id)
         if series is None:
@@ -459,6 +462,8 @@ def export_series():
 
 def _resolve_session(session_id: str) -> Path | None:
     """校验 session_id 并返回会话目录（防止路径穿越）。"""
+    from service.data_ingestion.series_manager import get_datasets_root
+
     if not _SESSION_ID_RE.fullmatch(session_id):
         return None
     root = get_datasets_root().resolve()
@@ -468,8 +473,13 @@ def _resolve_session(session_id: str) -> Path | None:
     return session_dir
 
 
-def _series_frame(series, session_dir: Path) -> pd.DataFrame | None:
-    """读取 series parquet；路径必须落在会话目录内。"""
+def _series_frame(series, session_dir: Path):
+    """读取 series parquet；路径必须落在会话目录内。
+
+    pandas 导入放在函数内：启动期不要为导出路径白付 ~1.1s。
+    """
+    import pandas as pd
+
     path = Path(series.data_path).resolve()
     if session_dir != path.parent and session_dir not in path.parents:
         return None
@@ -478,7 +488,7 @@ def _series_frame(series, session_dir: Path) -> pd.DataFrame | None:
     return pd.read_parquet(path)
 
 
-def _csv_bytes(df: pd.DataFrame) -> bytes:
+def _csv_bytes(df) -> bytes:
     """DataFrame -> CSV 字节（带 BOM，Excel 打开中文不乱码）。"""
     return df.to_csv(index=False).encode("utf-8-sig")
 

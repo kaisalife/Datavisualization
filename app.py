@@ -47,6 +47,8 @@ def _force_utf8_stdio() -> None:
 
 
 _force_utf8_stdio()
+# 启动墙钟：从模块体执行开始计时，app.run 前记 startup_listening（持续监控启动回归）
+_T0 = time.perf_counter()
 load_dotenv()
 
 _PROJECT_ROOT = Path(__file__).resolve().parent
@@ -180,4 +182,10 @@ if __name__ == "__main__":
         from service.runtime.warmup import start_warmup
 
         start_warmup()
+    _logger.info(
+        "startup_listening",
+        elapsed_s=round(time.perf_counter() - _T0, 2),
+        host=host,
+        port=port,
+    )
     app.run(host=host, port=port, debug=debug)
