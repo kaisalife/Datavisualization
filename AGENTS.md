@@ -28,7 +28,14 @@
 
 - 首次启动要 import torch / chromadb，约 30–60 秒；**重定向输出时 stdout 是缓冲的，没有输出不代表失败**。
   以 5000 端口是否 LISTEN 为准：`Get-NetTCPConnection -State Listen -LocalPort 5000`
-- 启动耗时**不是**优化目标（按服务方式部署，启动次数很少）；别为提速牺牲可读性
+- **启动路径有护栏（2026-12-13 实施性能专项后，勿回退）**：`import app` 实测 1.34s、
+  health 3.19s、warmup core 6.78s。具体见 `docs/性能与启动优化方案_2026-12-13.md`：
+  `service/data_ingestion/__init__.py`、`series/__init__.py`、`readers`、`series/models.py`
+  全部惰性导入（PEP 562，改了 pandas/openpyxl 就白改）；`skill_polisher` 的
+  langchain 导入在函数内、`api/data_api.py` 的 pandas/series 导入在函数内；
+  `chart_executor` 的 `RAG.RAG_main` 在函数内导入（模块级会把 torch/transformers
+  拉进 `service_main` 链）。给这些路径新增导入前先想启动成本。
+- 启动耗时**按服务方式部署可以接受，但不要无故恶化**；别为提速牺牲可读性
 - 健康检查：`GET /api/health`（存活，不鉴权）、`GET /api/ready`（目录可写 + 对话库可用，未就绪 503）
 - 项目已以 editable 方式装在 venv 里，改代码无需重装
 - **Windows 上 Werkzeug 会设 `SO_REUSEADDR`，两个后端进程可以同时绑定 5000**：请求会随机落到
@@ -236,10 +243,16 @@ powershell -ExecutionPolicy Bypass -File packaging\build_release.ps1
 
 - `packaging/build_release.ps1`：cargo release 构建 → 准备 Windows App Runtime →
   复制 portable backend（基础 Python + `.venv\Lib\site-packages` + 项目源码）→
+  **打包期 `compileall --invalidation-mode checked-hash` 预编译字节码**（31,687 个
+  pyc，目标机首启不再现场编译 2GB 依赖；个别 py2 遗留文件编译失败只警告不阻断）→
   调 `ISCC.exe` 编译安装包。`-SkipBackend` / `-SkipInstaller` 用于快速验证前端。
 - 安装包脚本：`packaging/inno/DataVisual.iss`；快捷方式指向根目录 `launch.vbs`。
-  `launch.vbs` 隐藏启动 `launch.ps1`：先起内置后端并轮询 `/api/health`，再开
-  WinUI；关闭前端时终止本次启动的后端。已有后端会复用，不误杀。
+  `launch.vbs` 隐藏启动 `launch.ps1`：**先开 WinUI 前端、并行起内置后端**（无
+  splash），前端 JS 离线自动重连（指数退避）在后端就绪后自动转绿；启动前检测
+  WebView2 运行时；后端 120s 未就绪弹错误框（含日志路径）；关闭前端时终止本次
+  启动的后端。已有后端会复用，不误杀。staged 热启动实测 1.95s。
+  **dist/release 是 staging 布局（exe 在 frontend/ 子目录），直接在其根跑
+  launch.ps1 会报"未找到前端程序"——验证启动器要搭安装布局目录。**
 - **安装路径/数据目录可配置**：Inno 标准目录页选安装位置；自定义页选数据/缓存目录
   （默认 `%LOCALAPPDATA%\DataVisualData`），写入安装目录的 `data-root.txt`。
   `build_release.ps1 -InstallDir/-DataDir` 可覆盖默认值；静默安装可用
@@ -1026,11 +1039,14 @@ MCP 的 `run_code` 工具都走它）：
   连带拉起 agent、RAG、torch、chromadb，导致**每次沙箱启动多花 ~30 秒**（连
   `print('hi')` 都要 32 秒）。改成惰性后单图沙箱 31.5s → 2.4s，同一 2 图任务
   130s → 76s。新增重依赖不要在包 `__init__` 里 import；门面属性走 `_LAZY_ATTRS`。
-- **启动后台预热**：`service/runtime/warmup.py` 在守护线程里 import
-  pipeline/agent（不建 retriever、不连 MCP），避免首个任务再为惰性导入等 ~25 秒；
-  `SERVICE_WARMUP=0` 可关闭。不要把 embedding 模型放进默认预热（2.4GB，启动变重）；
-  以图表为主的部署可显式 `SERVICE_WARMUP_RAG=1` 预加载检索器，省掉首个任务约 5 秒的
-  RAG 初始化（会提前占用约 2.4GB 内存）。
+- **启动后台预热**：`service/runtime/warmup.py` 在守护线程里**分级** import
+  （不建 retriever、不连 MCP）：1) core=pipeline/agent/data_ingestion（实测 ~7s，
+  不含 torch）；2) `SERVICE_WARMUP_RAG_STACK`（默认开）导入 `RAG.RAG_main` 模块栈
+  （torch/chromadb/sentence_transformers，热盘 ~20s，只 import 不建模）；
+  3) `SERVICE_WARMUP_RAG=1`（默认关）才加载 embedding 检索器（2.4GB）。
+  每级有 `core_warmup_done` / `rag_stack_warmup_done` / `rag_warmup_done`
+  elapsed 日志。`SERVICE_WARMUP=0` 全关。低内存/纯图表部署可设
+  `SERVICE_WARMUP_RAG_STACK=0`（on_demand 模式首轮生成不需要 torch）。
 - **环境净化**：子进程环境剔除 `*KEY*` / `*TOKEN*` / `*SECRET*` / `*PASSWORD*` /
   `*CREDENTIAL*` / `*AUTH*` 和 `LLM_EXTRA_HEADERS`。生成代码不需要凭证，
   否则一次 `print(os.environ)` 或异常栈就会把 API Key 带进日志/前端；
