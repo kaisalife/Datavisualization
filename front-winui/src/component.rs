@@ -12,8 +12,10 @@ impl Component for MainModel {
     type Message = MainMessage;
 
     async fn init(_init: Self::Init<'_>, sender: &ComponentSender<Self>) -> std::result::Result<Self, Error> {
+        let init_t0 = std::time::Instant::now();
         let settings = AppSettings::load();
         let backend_display = settings.backend_display();
+        tracing::debug!(ms = init_t0.elapsed().as_millis() as u64, "startup_settings_loaded");
 
         // 创建桥接通道
         let (tx, rx) = tokio::sync::mpsc::unbounded_channel::<BridgeMessage>();
@@ -59,6 +61,7 @@ impl Component for MainModel {
         // 显示窗口
         window.set_visible(true)?;
         let _ = window.set_backdrop(Backdrop::Mica);
+        tracing::info!(ms = init_t0.elapsed().as_millis() as u64, "frontend_window_visible");
 
         let client = api::ApiClient::new(&settings.backend_url, &settings.api_key);
 

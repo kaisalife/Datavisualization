@@ -348,6 +348,8 @@ window.app = Object.assign(window.app || {}, {
       }
     }
     updateWelcomeSetupHint();
+    // 离线自动重连：在线时清除并重置退避；离线时安排下一次探测
+    if (ok) _clearBackendRetry(); else _scheduleBackendRetry();
   },
 
   // 欢迎页的模型就绪提示：未配置/配置不完整时显示，配置好后自动隐藏

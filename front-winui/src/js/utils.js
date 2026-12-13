@@ -683,6 +683,24 @@ function checkBackend() {
   sendToRust('checkBackend', {});
 }
 
+// 后端离线自动重连（指数退避 1s→2s→5s→10s 封顶）：源码模式先开前端后起后端、
+// 或后端临时重启时，状态自动从"服务未连接"恢复，不需要用户手动点检查。
+// 在线即停并重置退避；重连只发 checkBackend 探测，绝不自动重发任务。
+var _backendRetryTimer = null;
+var _backendRetryDelay = 1000;
+function _clearBackendRetry() {
+  if (_backendRetryTimer) { clearTimeout(_backendRetryTimer); _backendRetryTimer = null; }
+  _backendRetryDelay = 1000;
+}
+function _scheduleBackendRetry() {
+  if (_backendRetryTimer) return;
+  _backendRetryTimer = setTimeout(function() {
+    _backendRetryTimer = null;
+    checkBackend();
+  }, _backendRetryDelay);
+  _backendRetryDelay = Math.min(_backendRetryDelay * 2, 10000);
+}
+
 // ===== 初始化 =====
 sendToRust('loadHistory', {});
 checkBackend();
