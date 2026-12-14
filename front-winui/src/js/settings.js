@@ -58,7 +58,7 @@ function _updateSettingsDirty() {
   if (!settingsBaseline) {
     settingsDirty = false;
     if (badge) badge.style.display = 'none';
-    if (hint) hint.textContent = '模型与数据库配置即时保存；提示词与服务连接点「保存设置」';
+    if (hint) hint.textContent = '模型与数据库配置已即时保存；提示词与服务连接需点「保存设置」';
     return;
   }
   const now = _settingsSnapshot();
@@ -70,7 +70,7 @@ function _updateSettingsDirty() {
       ? '正在编辑的配置尚未保存'
       : (settingsDirty
           ? '提示词或服务连接有未保存修改'
-          : '模型与数据库配置即时保存；提示词与服务连接点「保存设置」');
+          : '模型与数据库配置已即时保存；提示词与服务连接需点「保存设置」');
   }
 }
 

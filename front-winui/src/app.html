@@ -234,7 +234,14 @@
     </div>
     <div class="settings-body" id="settingsBody"></div>
     <div class="settings-footer">
-      <span class="settings-footer-status"><span class="settings-footer-hint" id="settingsFooterHint">模型与数据库配置已即时保存；提示词与服务连接需点「保存设置」</span><span class="settings-dirty-badge" id="settingsDirtyBadge" style="display:none">未保存</span></span>
+      <div class="settings-footer-bar">
+        <span class="settings-footer-status"><span class="settings-footer-hint" id="settingsFooterHint">模型与数据库配置已即时保存；提示词与服务连接需点「保存设置」</span><span class="settings-dirty-badge" id="settingsDirtyBadge" style="display:none">未保存</span></span>
+        <div class="theme-switch" role="group" aria-label="界面主题">
+          <button type="button" data-ui-theme="system" class="active" aria-pressed="true" onclick="setUiTheme('system')">跟随系统</button>
+          <button type="button" data-ui-theme="light" aria-pressed="false" onclick="setUiTheme('light')">浅色</button>
+          <button type="button" data-ui-theme="dark" aria-pressed="false" onclick="setUiTheme('dark')">深色</button>
+        </div>
+      </div>
       <span class="settings-footer-spacer"></span>
       <span class="settings-kbd-hint">Ctrl+S 保存</span>
       <button class="btn btn-ghost" onclick="closeSettings()">关闭</button>

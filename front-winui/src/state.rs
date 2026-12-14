@@ -13,6 +13,9 @@ pub(crate) struct UiState {
     /// 首次启动引导是否已看过；关闭/完成后为 true，仍可从头部按钮重看。
     #[serde(default)]
     pub(crate) onboarding_seen: bool,
+    /// 界面主题：system（跟随系统）/ light / dark；图表模板明暗不在此联动。
+    #[serde(default)]
+    pub(crate) ui_theme: String,
 }
 
 impl UiState {

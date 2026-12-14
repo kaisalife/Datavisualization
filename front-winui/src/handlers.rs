@@ -1082,6 +1082,7 @@ impl MainModel {
             "chartTemplate": state.chart_template,
             "customTemplates": state.custom_chart_templates,
             "onboardingSeen": state.onboarding_seen,
+            "uiTheme": state.ui_theme,
         });
         let json = serde_json::to_string(&payload).unwrap_or_else(|_| "{}".to_string());
         self.js(&format!(
@@ -1113,10 +1114,21 @@ impl MainModel {
             .get("onboardingSeen")
             .and_then(|v| v.as_bool())
             .unwrap_or(false);
+        let ui_theme = data
+            .get("uiTheme")
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string())
+            .unwrap_or_default();
+        // 只接受 system / light / dark，其它值回退跟随系统
+        let ui_theme = match ui_theme.as_str() {
+            "light" | "dark" => ui_theme,
+            _ => String::new(),
+        };
         let state = UiState {
             chart_template,
             custom_chart_templates: custom_templates,
             onboarding_seen,
+            ui_theme,
         };
         if let Err(e) = state.save() {
             self.js_show_toast(&format!("保存模板库失败: {}", e), "error");

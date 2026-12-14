@@ -5,6 +5,7 @@ const BRIDGE_URL = 'http://127.0.0.1:' + BRIDGE_PORT + '/api';
 const state = {
   mode: 'chat',
   vizMode: 'auto',
+  uiTheme: 'system',      // 界面主题：system / light / dark（持久化在 ui_state.json）
   files: [],
   lastFiles: [],
   fileList: [],

@@ -318,6 +318,7 @@ function _persistUiState() {
       chartTemplate: state.chartTemplate || '',
       customTemplates: _customTemplates,
       onboardingSeen: !!_onboardingSeen,
+      uiTheme: state.uiTheme || 'system',
     });
   }
 }
@@ -339,6 +340,10 @@ window.app.loadUiState = function (jsonStr) {
   let data;
   try { data = JSON.parse(jsonStr); } catch (e) { return; }
   if (!data || typeof data !== 'object') return;
+  // 主题要在引导 early-return 之前应用，避免跳过
+  state.uiTheme = (data.uiTheme === 'light' || data.uiTheme === 'dark') ? data.uiTheme : 'system';
+  if (typeof applyUiTheme === 'function') applyUiTheme(state.uiTheme);
+  if (typeof _syncThemeButtons === 'function') _syncThemeButtons();
   _onboardingSeen = data.onboardingSeen === true;
   const hasTemplates = Array.isArray(data.customTemplates);
   if (hasTemplates) {

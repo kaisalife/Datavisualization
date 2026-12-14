@@ -776,6 +776,29 @@ function friendlyChartTitle(item) {
   return typeText + ' · ' + t.replace(/^chart_/i, '').replace(/\.html$/i, '');
 }
 
+// ===== 界面主题（三态：跟随系统 / 浅色 / 深色） =====
+// 暗色令牌见 app.css 的 [data-theme="dark"] 与 prefers-color-scheme 块。
+function applyUiTheme(t) {
+  const root = document.documentElement;
+  if (t === 'dark' || t === 'light') root.dataset.theme = t;
+  else delete root.dataset.theme;
+}
+
+function _syncThemeButtons() {
+  const t = state.uiTheme || 'system';
+  document.querySelectorAll('.theme-switch [data-ui-theme]').forEach(b => {
+    b.classList.toggle('active', b.dataset.uiTheme === t);
+    b.setAttribute('aria-pressed', b.dataset.uiTheme === t ? 'true' : 'false');
+  });
+}
+
+function setUiTheme(t) {
+  state.uiTheme = (t === 'light' || t === 'dark') ? t : 'system';
+  applyUiTheme(state.uiTheme);
+  _syncThemeButtons();
+  if (typeof _persistUiState === 'function') _persistUiState();
+}
+
 // 后端状态探测：先切成“检查中”，避免点击后没有任何反馈。
 function checkBackend() {
   const el = document.getElementById('backendStatus');
