@@ -353,6 +353,14 @@ textarea.api-input{resize:vertical;font-family:monospace}
 .msg-bubble code{font-family:var(--font-mono);font-size:12px}
 
 .chat-input-area{padding:10px 24px 16px;background:var(--bg-primary);flex-shrink:0}
+/* 任务状态条（C1）：任务进行中常驻输入区上方，收起日志也能看到阶段与已用时 */
+.task-status-bar{display:flex;align-items:center;gap:8px;margin:0 0 6px;padding:6px 12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg-secondary);font-size:12px;color:var(--text-secondary);box-shadow:var(--shadow-sm)}
+.task-status-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);animation:stagePulse 1.2s ease-in-out infinite;flex-shrink:0}
+.task-status-text{color:var(--text-primary);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.task-status-sec{font-variant-numeric:tabular-nums;color:var(--accent-strong);flex-shrink:0}
+.task-status-hint{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.task-status-cancel{padding:2px 10px;border:1px solid var(--border);border-radius:99px;font-size:12px;color:var(--error-text);background:var(--bg-secondary);flex-shrink:0}
+.task-status-cancel:hover{border-color:var(--error-text);background:rgba(255,77,79,.06)}
 .chat-input-inner{max-width:820px;margin:0 auto}
 .chat-input-box{position:relative;background:var(--bg-secondary);border:1px solid var(--border);border-radius:var(--radius-xl);padding:10px 14px;box-shadow:var(--shadow-chat);transition:var(--transition)}
 .chat-input-box:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-light),var(--shadow-chat)}

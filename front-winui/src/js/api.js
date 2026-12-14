@@ -93,6 +93,7 @@ window.app = Object.assign(window.app || {}, {
     _pendingToken = null;
     if (window.app.stopTrace) window.app.stopTrace();
     if (window.app.stopStageTimer) window.app.stopStageTimer();
+    if (window.app.hideTaskStatusBar) window.app.hideTaskStatusBar();
     state.followTail = true;
     state.unread = 0;
     state.autoOpenLogs = true;
@@ -109,6 +110,7 @@ window.app = Object.assign(window.app || {}, {
     state.autoOpenLogs = autoOpenLogs !== false;
     _traceQueue = [];
     _pendingToken = null;
+    if (window.app.showTaskStatusBar) window.app.showTaskStatusBar();
     scrollToBottom();
   },
 
@@ -139,6 +141,7 @@ window.app = Object.assign(window.app || {}, {
     if (parsed.conversationId) state.conversationId = parsed.conversationId;
     window.app.stopStageTimer();
     if (window.app.stopTrace) window.app.stopTrace();
+    if (window.app.hideTaskStatusBar) window.app.hideTaskStatusBar();
     state.lastChartData = parsed;
     if (state.activeTaskEl) {
       const context = state.activeTaskEl.querySelector('.task-context');
@@ -172,6 +175,7 @@ window.app = Object.assign(window.app || {}, {
   failTask(err) {
     window.app.stopStageTimer();
     if (window.app.stopTrace) window.app.stopTrace();
+    if (window.app.hideTaskStatusBar) window.app.hideTaskStatusBar();
     // 失败原因同时用 toast 提示：此时视图通常停在日志底部，任务摘要可能已被滚出屏幕
     const brief = String(err || '任务失败');
     window.app.showToast(brief.length > 140 ? brief.slice(0, 140) + '…' : brief, 'error');

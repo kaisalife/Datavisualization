@@ -117,6 +117,13 @@
       </button>
 
       <div class="chat-input-area">
+          <div class="task-status-bar" id="taskStatusBar" style="display:none" role="status">
+            <span class="task-status-dot" aria-hidden="true"></span>
+            <span class="task-status-text" id="taskStatusText">生成中</span>
+            <span class="task-status-sec" id="taskStatusSec">0s</span>
+            <span class="task-status-hint">此时可新建对话，互不影响</span>
+            <button type="button" class="task-status-cancel" onclick="cancelTask()">取消</button>
+          </div>
         <div class="chat-input-inner">
           <div class="chat-input-box" id="chatInputBox">
             <div class="chat-command-menu" id="chatCommandMenu" role="listbox" aria-label="聊天命令"></div>
@@ -161,7 +168,7 @@
                 <option value="custom">自定义…</option>
               </select>
             </div>
-            <span>Enter 发送 · Shift+Enter 换行 · / 命令 · 拖入文件 / Ctrl+V 截图</span>
+            <span>Enter 发送 · Shift+Enter 换行 · 粘贴截图自动入库</span>
           </div>
         </div>
       </div>

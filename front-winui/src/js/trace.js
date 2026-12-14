@@ -195,8 +195,49 @@ window.app.stopStageTimer = function() {
   window.app._stageStartedAt = 0;
 };
 
+// ===== 任务状态条（C1，输入区上方常驻）=====
+// 与日志面板的 stage 计时共用同一事件流；这里只维护“任务级”累计耗时
+// （_stageStartedAt 是单阶段耗时，状态条需要跨阶段累加）。
+window.app._taskStartedAt = 0;
+window.app._taskSecInterval = null;
+
+window.app.showTaskStatusBar = function() {
+  window.app._taskStartedAt = Date.now();
+  const bar = document.getElementById('taskStatusBar');
+  if (bar) {
+    bar.style.display = 'flex';
+    const txt = document.getElementById('taskStatusText');
+    if (txt) txt.textContent = '生成中 · 准备中';
+    const sec = document.getElementById('taskStatusSec');
+    if (sec) sec.textContent = '0s';
+  }
+  if (window.app._taskSecInterval) clearInterval(window.app._taskSecInterval);
+  window.app._taskSecInterval = setInterval(function() {
+    if (!window.app._taskStartedAt) return;
+    const el = document.getElementById('taskStatusSec');
+    if (el) el.textContent = Math.round((Date.now() - window.app._taskStartedAt) / 1000) + 's';
+  }, 500);
+};
+
+window.app.updateTaskStatusBar = function(stageLabel) {
+  if (!window.app._taskStartedAt) return;
+  const txt = document.getElementById('taskStatusText');
+  if (txt && stageLabel) txt.textContent = '生成中 · ' + stageLabel;
+};
+
+window.app.hideTaskStatusBar = function() {
+  window.app._taskStartedAt = 0;
+  if (window.app._taskSecInterval) {
+    clearInterval(window.app._taskSecInterval);
+    window.app._taskSecInterval = null;
+  }
+  const bar = document.getElementById('taskStatusBar');
+  if (bar) bar.style.display = 'none';
+};
+
 window.app.onStageEvent = function(event) {
   if (!state.activeTaskEl) return;
+  window.app.updateTaskStatusBar(event.label || event.stage);
   var current = state.activeTaskEl.querySelector('.stage-current');
   var labelEl = state.activeTaskEl.querySelector('.stage-current-label');
   var secEl = state.activeTaskEl.querySelector('.stage-current-sec');
