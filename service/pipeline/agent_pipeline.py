@@ -206,6 +206,25 @@ async def run_agent_pipeline(
         validation = generation.get("validation", {}) if isinstance(generation, dict) else {}
         if success and chart_path:
             logs.append(f"✅ plan {idx + 1} 成功: {chart_path}")
+            # 首图先出（批次 4-E）：单张完成即通过任务 WS 推送，前端立即渲染，
+            # 不必等全部图表完成。WS 不在时静默跳过（终态推送兜底）。
+            try:
+                from pathlib import Path as _P
+
+                from api.common import notify_task_complete as _notify
+
+                _notify(task_id, {
+                    "type": "chart_ready",
+                    "chart": {
+                        "chart_id": _P(str(chart_path)).name,
+                        "title": plan_name,
+                        "chart_type": plan_get(plan_item, "chart_type", ""),
+                        "index": idx + 1,
+                        "total": len(plans),
+                    },
+                })
+            except Exception:
+                pass
             return {
                 "idx": idx,
                 "cancelled": False,

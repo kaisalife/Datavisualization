@@ -217,8 +217,11 @@ impl MainModel {
         }
         let ws_url = client.ws_task_url(task_id);
         let api_key = client.api_key().to_string();
+        let event_sender = sender.clone();
         let ws_task = tokio::task::spawn_blocking(move || {
-            connect_websocket_blocking(&ws_url, &api_key)
+            connect_websocket_blocking(&ws_url, &api_key, move |event| {
+                event_sender.post(MainMessage::ChartReady(event));
+            })
         });
         let ws_result =
             tokio::time::timeout(std::time::Duration::from_secs(300), ws_task).await;
@@ -656,6 +659,16 @@ impl MainModel {
     ) -> std::result::Result<bool, Error> {
         let json = serde_json::to_string(&profile).unwrap_or_else(|_| "{}".to_string());
         self.js_show_data_preview(&json);
+        Ok(true)
+    }
+
+    /// 单张图表完成（首图先出，批次 4-E）：转发给 JS 预渲染进任务消息
+    pub(crate) fn handle_chart_ready(
+        &mut self,
+        event: serde_json::Value,
+    ) -> std::result::Result<bool, Error> {
+        let json = serde_json::to_string(&event).unwrap_or_else(|_| "{}".to_string());
+        self.js_chart_ready(&json);
         Ok(true)
     }
 

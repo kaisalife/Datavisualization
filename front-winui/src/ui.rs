@@ -192,6 +192,14 @@ impl MainModel {
         ));
     }
 
+    /// 单张图表完成（首图先出）：把 chart_ready 事件交给 JS 预渲染
+    pub(crate) fn js_chart_ready(&mut self, json: &str) {
+        self.js(&format!(
+            "window.app.onChartReady && window.app.onChartReady('{}')",
+            Self::js_escape(json)
+        ));
+    }
+
     /// 显示数据库连接测试结果（表列表，点击可填入表名输入框）
     pub(crate) fn js_show_db_tables(&mut self, json: &str) {
         self.js(&format!(

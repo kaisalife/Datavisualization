@@ -135,6 +135,34 @@ window.app = Object.assign(window.app || {}, {
     if (text) window.app.setStatus(text);
   },
 
+  // 首图先出（批次 4-E）：任务进行中单张图表完成即预渲染进任务消息，
+  // 终态消息到达后由 completeTask 清掉预览，替换为完整结果。
+  onChartReady(jsonStr) {
+    let ev;
+    try { ev = typeof jsonStr === 'string' ? JSON.parse(jsonStr) : jsonStr; } catch (e) { return; }
+    const chart = ev && ev.chart;
+    if (!chart || !chart.chart_id) return;
+    const el = state.activeTaskEl;
+    if (!el) return;
+    const container = el.querySelector('.task-charts');
+    if (!container) return;
+    const backend = (state.backendUrl || 'http://127.0.0.1:5000').replace(/\/$/, '');
+  const grid = document.createElement('div');
+  renderChartGrid(grid, [{
+    status: 'success',
+    chartId: chart.chart_id,
+    title: chart.title || ('图表 ' + (chart.index || '')),
+    chartType: chart.chart_type || '',
+    path: backend + '/api/chart/' + encodeURIComponent(chart.chart_id),
+  }]);
+  container.appendChild(grid);
+    if (chart.total) {
+      if (window.app.updateTaskStatusBar) {
+        window.app.updateTaskStatusBar('已出图 ' + (chart.index || '?') + '/' + chart.total + ' · ' + (chart.title || ''));
+      }
+    }
+  },
+
   completeTask(chartsJsonStr) {
     let parsed;
     try { parsed = JSON.parse(chartsJsonStr); } catch(e) { parsed = { items: [] }; }
@@ -142,6 +170,11 @@ window.app = Object.assign(window.app || {}, {
     window.app.stopStageTimer();
     if (window.app.stopTrace) window.app.stopTrace();
     if (window.app.hideTaskStatusBar) window.app.hideTaskStatusBar();
+    // 首图先出的预渲染卡完成使命：终态完整消息会重新渲染全部图表
+    if (state.activeTaskEl) {
+      const preCharts = state.activeTaskEl.querySelector('.task-charts');
+      if (preCharts) preCharts.innerHTML = '';
+    }
     state.lastChartData = parsed;
     if (state.activeTaskEl) {
       const context = state.activeTaskEl.querySelector('.task-context');

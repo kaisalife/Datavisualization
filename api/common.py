@@ -41,7 +41,7 @@ def unregister_ws_connection(task_id: str, ws):
 
 
 def notify_task_complete(task_id: str, data: dict):
-    """通知所有监听该 task_id 的 WebSocket 连接"""
+    """通知所有监听该 task_id 的 WebSocket 连接（终态或阶段事件）"""
     if task_id in _ws_connections:
         msg = json.dumps(data, ensure_ascii=False)
         for ws in list(_ws_connections[task_id]):

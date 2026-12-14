@@ -139,6 +139,7 @@ impl Component for MainModel {
             }
             MainMessage::TaskFailed(err) => self.handle_task_failed(err),
             MainMessage::TaskCancelled => self.handle_task_cancelled(),
+            MainMessage::ChartReady(value) => self.handle_chart_ready(value),
             MainMessage::AppendLog(msg) => self.handle_append_log(msg),
             MainMessage::SetStatus(msg) => self.handle_set_status(msg),
             MainMessage::BackendStatus { ok, message } => self.handle_backend_status(ok, message),

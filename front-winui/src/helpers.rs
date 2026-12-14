@@ -33,10 +33,17 @@ pub(crate) fn format_conversation_detail(detail: &api::types::ConversationDetail
 }
 
 /// 同步连接 WebSocket 并等待任务完成通知
-pub(crate) fn connect_websocket_blocking(
+///
+/// `on_event`：收到非终态的进程事件（如 `chart_ready`，首图先出）时回调，
+/// 返回值仍只承载终态通知。
+pub(crate) fn connect_websocket_blocking<F>(
     ws_url: &str,
     api_key: &str,
-) -> std::result::Result<api::types::TaskCompleteNotification, String> {
+    mut on_event: F,
+) -> std::result::Result<api::types::TaskCompleteNotification, String>
+where
+    F: FnMut(serde_json::Value),
+{
     use tungstenite::client::IntoClientRequest;
     let mut request = ws_url
         .into_client_request()
@@ -49,7 +56,15 @@ pub(crate) fn connect_websocket_blocking(
     loop {
         match socket.read() {
             Ok(tungstenite::Message::Text(text)) => {
-                // 解析通知；仅终态（success/failed/cancelled）返回，忽略 running/pending 中间态
+                // 先看进程事件（如 chart_ready），再按终态通知解析；
+                // 两者都解析不了的消息静默忽略，保持对旧后端兼容
+                match serde_json::from_str::<serde_json::Value>(&text) {
+                    Ok(value) if value.get("type").and_then(|v| v.as_str()) == Some("chart_ready") => {
+                        on_event(value);
+                        continue;
+                    }
+                    _ => {}
+                }
                 match serde_json::from_str::<api::types::TaskCompleteNotification>(&text) {
                     Ok(notif) => {
                         let is_terminal = matches!(

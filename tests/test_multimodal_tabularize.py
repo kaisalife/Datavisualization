@@ -521,7 +521,7 @@ class TestVisionModelSelection:
 
         captured: dict = {}
 
-        async def fake_ingest(source):
+        async def fake_ingest(source, clean_rules=None):
             captured["vision"] = source.options.get("vision")
             return SimpleNamespace(
                 series_catalog=None, table_name="x", row_count=1, schema=[]

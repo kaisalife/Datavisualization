@@ -355,4 +355,55 @@ async def generate_single_chart(
             code_path=code_path, report=report,
         )
 
+    # 保底出图（批次 4-F）：LLM 链路耗尽时按计划画基础图，不让用户空手而归；
+    # 产物带 CHART_FALLBACK_TEMPLATE 警告标识，原失败代码仍保留可查。
+    try:
+        from service.pipeline.template_render import (
+            can_fallback as _can_fallback,
+            fallback_warning as _fallback_warning,
+            render_fallback_chart as _render_fallback_chart,
+        )
+
+        if _can_fallback(plan):
+            fb_ok, fb_path, fb_code, _fb_err, fb_stats = _render_fallback_chart(
+                plan, read_code, charts_folder=charts_folder,
+                plan_id=plan_id, template=template,
+            )
+            if fb_ok:
+                report = gv.runtime_report(
+                    ok=True, attempt=attempts, chart_path=fb_path,
+                    data_stats=fb_stats,
+                    chart_type=str(plan_get(plan, "chart_type", "")),
+                )
+                warn = _fallback_warning(plan)
+                gv.add_warning(report, warn["code"], warn["message"])
+                code_path = str(_save_code(code_folder, plan_id, "success", fb_code))
+                _finalize_generation(
+                    plan, output_folder,
+                    plan_id=plan_id, ok=True, attempts=attempts, started_at=started_at,
+                    code_path=code_path, html_path=fb_path, report=report,
+                )
+                try:
+                    from service.monitoring.tracer import (
+                        _conversation_id as _ctx_conversation_id,
+                        _task_id as _ctx_task_id,
+                    )
+                    from service.runtime.chart_assets import record_chart
+
+                    record_chart(
+                        output_folder,
+                        task_id=_ctx_task_id.get() or "",
+                        conversation_id=_ctx_conversation_id.get() or "",
+                        plan=plan if isinstance(plan, dict) else None,
+                        chart_path=fb_path,
+                        code_path=code_path,
+                        data_path=str(series.data_path) if series is not None else "",
+                        extra={"template": template, "fallback": True},
+                    )
+                except Exception as asset_err:
+                    logger.warning("保底图表资产登记失败", plan_id=plan_id, error=str(asset_err))
+                return True, fb_path, fb_code, ""
+    except Exception as fallback_exc:
+        logger.warning("保底出图尝试异常", plan_id=plan_id, error=str(fallback_exc))
+
     return False, "", final_code, last_error

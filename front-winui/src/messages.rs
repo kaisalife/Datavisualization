@@ -20,6 +20,8 @@ pub enum MainMessage {
     },
     TaskFailed(String),
     TaskCancelled,
+    /// 任务进行中单张图表完成（首图先出，批次 4-E）
+    ChartReady(serde_json::Value),
     AppendLog(String),
     SetStatus(String),
     BackendStatus { ok: bool, message: String },
