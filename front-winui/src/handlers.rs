@@ -59,6 +59,8 @@ impl MainModel {
             "revealChart" => self.handle_reveal_chart(msg.data, sender),
             "exportChart" => self.handle_export_chart(msg.data, sender).await,
             "exportCharts" => self.handle_export_charts(msg.data, sender).await,
+            "saveExportImages" => self.handle_save_export_images(msg.data, sender).await,
+            "exportReport" => self.handle_export_report(msg.data, sender).await,
             "previewData" => self.handle_preview_data(msg.data, sender),
             "downloadDataExport" => self.handle_download_data_export(msg.data, sender),
             "saveClipboardImage" => self.handle_save_clipboard_image(msg.data, sender),
@@ -2746,6 +2748,143 @@ impl MainModel {
                         ),
                         toast_type: "warning".to_string(),
                     });
+                }
+            });
+        });
+        Ok(true)
+    }
+
+    /// 保存 JS 收集的图表 PNG（批次 3）：选一次目录，解码 dataURL 逐张落盘。
+    async fn handle_save_export_images(
+        &mut self,
+        data: serde_json::Value,
+        sender: &ComponentSender<MainModel>,
+    ) -> std::result::Result<bool, Error> {
+        let items: Vec<(String, Vec<u8>)> = data
+            .get("files")
+            .and_then(|v| v.as_array())
+            .map(|arr| {
+                arr.iter()
+                    .filter_map(|item| {
+                        let name = item.get("name")?.as_str()?.to_string();
+                        let url = item.get("dataUrl")?.as_str()?;
+                        let encoded = url.strip_prefix("data:image/png;base64,")?;
+                        if encoded.len() > 10 * 1024 * 1024 {
+                            return None; // 单张超过 10MB，跳过
+                        }
+                        let bytes = base64::engine::general_purpose::STANDARD
+                            .decode(encoded)
+                            .ok()?;
+                        Some((name, bytes))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        if items.is_empty() {
+            self.js_show_toast("没有可保存的图片", "error");
+            return Ok(true);
+        }
+        let dir = match FileBox::new()
+            .title("选择图片保存目录")
+            .open_folder(&self.window)?
+            .await?
+        {
+            Some(d) => d,
+            None => return Ok(false),
+        };
+        let mut saved = 0usize;
+        let mut used: std::collections::HashSet<String> = std::collections::HashSet::new();
+        for (name, bytes) in &items {
+            let mut stem: String = name
+                .chars()
+                .map(|c| {
+                    if c.is_alphanumeric() || "（）()·-_ ".contains(c) {
+                        c
+                    } else {
+                        '_'
+                    }
+                })
+                .collect();
+            if stem.trim().is_empty() {
+                stem = "chart".to_string();
+            }
+            let mut target = dir.join(format!("{}.png", stem));
+            let mut n = 1;
+            while target.exists() || !used.insert(target.display().to_string()) {
+                target = dir.join(format!("{}_{}.png", stem, n));
+                n += 1;
+            }
+            if std::fs::write(&target, bytes).is_ok() {
+                saved += 1;
+            }
+        }
+        self.js_show_toast(
+            &format!("已导出 {} 张图片: {}", saved, dir.display()),
+            if saved == items.len() { "success" } else { "warning" },
+        );
+        Ok(true)
+    }
+
+    /// 生成图表报告 DOCX（批次 3）：把 JS 收集的图片与元数据交给后端组装后落盘。
+    async fn handle_export_report(
+        &mut self,
+        data: serde_json::Value,
+        sender: &ComponentSender<MainModel>,
+    ) -> std::result::Result<bool, Error> {
+        if !data.is_object() {
+            return Ok(false);
+        }
+        let dir = match FileBox::new()
+            .title("选择报告保存目录")
+            .open_folder(&self.window)?
+            .await?
+        {
+            Some(d) => d,
+            None => return Ok(false), // 用户取消
+        };
+        let title = data
+            .get("title")
+            .and_then(|v| v.as_str())
+            .unwrap_or("数据图表报告")
+            .to_string();
+        let client = self.client.clone();
+        let sender = sender.clone();
+        std::thread::spawn(move || {
+            let handle = tokio_handle();
+            handle.block_on(async move {
+                match client.export_report_docx(&data).await {
+                    Ok(bytes) => {
+                        let stem: String = title
+                            .chars()
+                            .map(|c| {
+                                if c.is_alphanumeric() || "（）()·-_ ".contains(c) {
+                                    c
+                                } else {
+                                    '_'
+                                }
+                            })
+                            .collect();
+                        let mut target = dir.join(format!("{}.docx", stem));
+                        let mut n = 1;
+                        while target.exists() {
+                            target = dir.join(format!("{}_{}.docx", stem, n));
+                            n += 1;
+                        }
+                        match std::fs::write(&target, &bytes) {
+                            Ok(()) => sender.post(MainMessage::ShowToast {
+                                message: format!("报告已生成: {}", target.display()),
+                                toast_type: "success".to_string(),
+                            }),
+                            Err(e) => sender.post(MainMessage::ShowToast {
+                                message: format!("报告写入失败: {}", e),
+                                toast_type: "error".to_string(),
+                            }),
+                        }
+                    }
+                    Err(e) => sender.post(MainMessage::ShowToast {
+                        message: format!("报告生成失败: {}", e),
+                        toast_type: "error".to_string(),
+                    }),
                 }
             });
         });

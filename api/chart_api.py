@@ -597,11 +597,15 @@ def get_chart(chart_id):
             return jsonify(ErrorResponse(detail="Chart not found").model_dump()), 404
 
     try:
-        # 旧产物没有 body{margin:0} 时兜底注入（新产物落盘时已带，标记幂等）；
+        # 旧产物没有 body{margin:0} / 导出钩子时兜底注入（新产物落盘时已带，标记幂等）；
         # 否则 900×500 容器带 UA 默认 8px 外边距，前端 iframe 里会出现滚动条。
-        from service.pipeline.chart_asset_inliner import ensure_body_margin
+        from service.pipeline.chart_asset_inliner import (
+            ensure_body_margin,
+            ensure_export_hook,
+        )
 
         content = ensure_body_margin(candidate.read_text(encoding="utf-8", errors="replace"))
+        content = ensure_export_hook(content)
         return Response(content, mimetype="text/html")
     except Exception as e:
         return jsonify(ErrorResponse(detail=f"{type(e).__name__}: {e}").model_dump()), 500

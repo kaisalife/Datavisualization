@@ -208,6 +208,7 @@ function renderAssetBatchBar() {
     '<button class="btn-sm" onclick="selectAllAssets()">全选</button>' +
     '<button class="btn-sm" onclick="selectNoneAssets()" ' + (n === 0 ? 'disabled' : '') + '>全不选</button>' +
     '<button class="btn-sm primary" onclick="batchExportAssets()" ' + (n === 0 ? 'disabled' : '') + '>导出</button>' +
+    '<button class="btn-sm" onclick="window.app.exportReportFromSelection()" ' + (n === 0 ? 'disabled' : '') + '>报告(DOCX)</button>' +
     '<button class="btn-sm ghost" onclick="toggleAssetSelectMode()">取消</button>';
 }
 

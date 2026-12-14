@@ -260,6 +260,10 @@ def asset_card(item: dict[str, Any]) -> dict[str, Any]:
         "optimize_prompt": str(item.get("optimize_prompt") or ""),
         "created_at": str(item.get("created_at") or ""),
         "code": code,
+        # 报告元数据（批次 3）：口径说明 + 洞察要点 + 是否通过数值核对
+        "contract_text": str(item.get("contract_text") or ""),
+        "facts": [str(f) for f in (item.get("facts") or [])][:5],
+        "verified": bool(item.get("verified")),
     }
 
 

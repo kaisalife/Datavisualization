@@ -487,6 +487,30 @@ impl ApiClient {
             .to_vec())
     }
 
+    /// 图表报告组装（批次 3）：把前端收集的图片与元数据交给后端生成 DOCX。
+    pub async fn export_report_docx(&self, body: &serde_json::Value) -> Result<Vec<u8>> {
+        let url = format!("{}/api/export/docx", self.base_url);
+        let resp = self
+            .client
+            .post(&url)
+            .header("X-API-Key", &self.api_key)
+            .json(body)
+            .send()
+            .await
+            .context("网络请求失败（后端是否已启动？）")?;
+
+        let status = resp.status();
+        if !status.is_success() {
+            let body = resp.text().await.unwrap_or_default();
+            anyhow::bail!(format_http_error(status, &body));
+        }
+        Ok(resp
+            .bytes()
+            .await
+            .context("读取报告内容失败")?
+            .to_vec())
+    }
+
     /// 查询任务状态
     ///
     /// 错误返回分级信息：

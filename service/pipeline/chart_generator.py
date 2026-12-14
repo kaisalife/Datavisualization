@@ -289,6 +289,22 @@ async def generate_single_chart(
                     )
                     from service.runtime.chart_assets import record_chart
 
+                    extra: dict = {"template": template}
+                    try:
+                        gen_data = ((plan.get("generation") or {}).get("validation") or {}).get("data") or {}
+                    except Exception:
+                        gen_data = {}
+                    if isinstance(gen_data, dict) and gen_data:
+                        from service.pipeline.chart_reconcile import contract_text as _ctext
+
+                        rec = gen_data.get("reconcile") if isinstance(gen_data.get("reconcile"), dict) else {}
+                        ins = gen_data.get("insight") if isinstance(gen_data.get("insight"), dict) else {}
+                        if rec:
+                            extra["contract_text"] = _ctext(rec.get("contract"))
+                            extra["verified"] = rec.get("status") == "matched"
+                        if ins.get("facts"):
+                            extra["facts"] = [str(f) for f in ins["facts"]][:5]
+
                     record_chart(
                         output_folder,
                         task_id=_ctx_task_id.get() or "",
@@ -297,7 +313,7 @@ async def generate_single_chart(
                         chart_path=result.chart_path,
                         code_path=code_path,
                         data_path=str(series.data_path) if series is not None else "",
-                        extra={"template": template},
+                        extra=extra,
                     )
                 except Exception as asset_err:
                     logger.warning("图表资产登记失败", plan_id=plan_id, error=str(asset_err))

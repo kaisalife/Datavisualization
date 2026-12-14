@@ -50,6 +50,7 @@ impl Component for MainModel {
             include_str!("js/api.js"),
             include_str!("js/trace.js"),
             include_str!("js/preview.js"),
+            include_str!("js/export.js"),
             include_str!("js/skills.js"),
         ].concat();
         let html = include_str!("app.html")

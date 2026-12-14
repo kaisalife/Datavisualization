@@ -169,6 +169,90 @@ def ensure_body_margin(html: str) -> str:
     return html
 
 
+_EXPORT_MARK = 'id="dvs-export-hook"'
+_EXPORT_SCRIPT = (
+    '<script id="dvs-export-hook">\n'
+    "(function(){\n"
+    "  if (window.__dvsExportHook) return; window.__dvsExportHook = true;\n"
+    "  var m = /(?:^|[?&])dvs-export=([A-Za-z0-9_-]+)/.exec(window.location.search || '');\n"
+    "  function _grab(inst) {\n"
+    "    // 隐藏 iframe 里动画进行中会截到空白序列：先禁动画再取图\n"
+    "    try { inst.setOption({animation: false}, false); } catch (_e) {}\n"
+    "    return inst.getDataURL({type: 'png', pixelRatio: 2,\n"
+    "      backgroundColor: '#ffffff', excludeComponents: ['toolbox']});\n"
+    "  }\n"
+    "  function _collect() {\n"
+    "    try {\n"
+    "      var images = [];\n"
+    "      var doms = document.querySelectorAll('[_echarts_instance_]');\n"
+    "      for (var i = 0; i < doms.length; i++) {\n"
+    "        var inst = window.echarts && window.echarts.getInstanceByDom(doms[i]);\n"
+    "        if (!inst) continue;\n"
+    "        images.push({width: doms[i].clientWidth || 900, height: doms[i].clientHeight || 500,\n"
+    "          dataURL: _grab(inst)});\n"
+    "      }\n"
+    "      var payload = images.length ? {images: images}\n"
+    "        : {error: '页面内没有可取图的 ECharts 实例（图表脚本可能未加载）'};\n"
+    "      fetch('/api/export/collect', {method: 'POST',\n"
+    "        headers: {'Content-Type': 'application/json'},\n"
+    "        body: JSON.stringify({token: m[1], payload: payload})}).catch(function(){});\n"
+    "    } catch (e) {\n"
+    "      try { fetch('/api/export/collect', {method: 'POST',\n"
+    "        headers: {'Content-Type': 'application/json'},\n"
+    "        body: JSON.stringify({token: m[1], payload: {error: String(e)}})}).catch(function(){}); } catch (_e) {}\n"
+    "    }\n"
+    "  }\n"
+    "  if (m) {\n"
+    "    if (document.readyState === 'complete') { setTimeout(_collect, 200); }\n"
+    "    else { window.addEventListener('load', function(){ setTimeout(_collect, 200); }); }\n"
+    "  }\n"
+    "  window.addEventListener('message', function(ev){\n"
+    "    var d = ev.data || {};\n"
+    "    if (d.type !== 'dvs.export') return;\n"
+    "    try {\n"
+    "      var images = [];\n"
+    "      var doms = document.querySelectorAll('[_echarts_instance_]');\n"
+    "      for (var i = 0; i < doms.length; i++) {\n"
+    "        var inst = window.echarts && window.echarts.getInstanceByDom(doms[i]);\n"
+    "        if (!inst) continue;\n"
+    "        images.push({width: doms[i].clientWidth || 900, height: doms[i].clientHeight || 500,\n"
+    "          dataURL: _grab(inst)});\n"
+    "      }\n"
+    "      ev.source.postMessage({type: 'dvs.export.result', requestId: d.requestId, images: images}, '*');\n"
+    "    } catch (e) {\n"
+    "      try { ev.source.postMessage({type: 'dvs.export.result', requestId: d.requestId, error: String(e)}, '*'); } catch (_e) {}\n"
+    "    }\n"
+    "  });\n"
+    "})();\n"
+    "</script>"
+)
+
+
+def ensure_export_hook(html: str) -> str:
+    """注入导出取图钩子（幂等）。
+
+    两条通道：
+    - **URL 参数通道**（主）：iframe 加载图表页时带 ``?dvs-export=<token>``，
+      页面 load 后自动取图并 ``fetch`` 回同源后端 ``/api/export/collect``
+      （图表页 origin 就是后端，无跨域问题；应用页为 data: origin，
+      WebView2 下父→子 iframe 的 postMessage 不可达，故不用消息通道做主路）。
+    - **postMessage 通道**（备用）：响应 ``dvs.export`` 消息，只回 ECharts
+      的 PNG dataURL，不读取页面其它内容。
+
+    插入点用 ``rfind("</body>")``：toolbox 的 saveAsImage JS 模板里也有一个
+    ``</body>`` 字面量，用第一个会把脚本注进 JS 字符串里（永不执行）。
+    """
+    if _EXPORT_MARK in html:
+        return html
+    i = html.rfind("</body>")
+    if i != -1:
+        return html[:i] + _EXPORT_SCRIPT + html[i:]
+    j = html.rfind("</head>")
+    if j != -1:
+        return html[:j] + _EXPORT_SCRIPT + html[j:]
+    return html
+
+
 def inline_rendered_html(path: str | Path, **kwargs: Any) -> tuple[int, int]:
     """对渲染产物就地内联（chart_sandbox 的 _patched_render 调用）。
 
@@ -179,6 +263,7 @@ def inline_rendered_html(path: str | Path, **kwargs: Any) -> tuple[int, int]:
     html = chart_file.read_text(encoding="utf-8", errors="replace")
     new_html, inlined, kept = inline_echarts_assets(html, **kwargs)
     new_html = ensure_body_margin(new_html)
+    new_html = ensure_export_hook(new_html)
     if inlined or new_html != html:
         chart_file.write_text(new_html, encoding="utf-8")
     # 返回统计给调用方打日志（不向外打印 LLM 无关的大内容）
