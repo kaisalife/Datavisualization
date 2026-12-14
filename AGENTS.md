@@ -189,6 +189,10 @@ $env:BACKEND_URL="http://localhost:5000"
   进入视口才建 iframe、滚出即卸载（每个图表页内联 echarts ~1.1MB）。图表页按 900×500 用 transform
   等比缩放居中，窗口 resize 时统一重算。**不要给 `.chart-card` 加 `content-visibility:auto`**——被跳过的
   内容会让 IO 永远判定不可见，缩略图不再挂载。全屏查看用独立的 `#cvIframe`。
+  **已知缺陷（2026-12-14 审查发现，尚未修复）**：`charts.js` 的 `fitChartViewer()` 在
+  查看器仍 `display:none` 时调用，容器尺寸为 0 直接返回，iframe 退回默认 300×150 并出现
+  内部滚动条。修法见 `docs/前端界面优化方案_2026-12-14.md` §2.0 的 D1。改前端资源后
+  不能只靠 `node --check` / `cargo build`，必须做界面截图验证。
 - **图表卡片快捷操作**：hover / `:focus-within` 显示「查看 / 优化 / 导出 / 定位」；动作按钮必须
   `stopPropagation`，导出/定位直接传 `chartId`，不要从 iframe src 反解析。操作栏隐藏时要
   `pointer-events:none`，否则会拦截卡片点击；触屏 `@media(hover:none)` 常显。
