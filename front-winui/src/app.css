@@ -7,6 +7,9 @@
   --success:#52c41a;--warning:#faad14;--error:#ff4d4f;--info:#1890ff;--purple:#9254de;--orange:#fa8c16;
   /* 状态/强调的“文字专用”色：在白/浅底上 ≥4.5:1；亮色保留给圆点、徽章底等非文字用途 */
   --success-text:#237804;--warning-text:#b45309;--error-text:#cf1322;--info-text:#0066cc;
+  /* “代码类信息”双主题令牌：trace/stack 的文件名/函数名/变量名。
+     浅色对 #f0f2f5/#fff/#eceef2 实测 5.62–6.53 与 5.10–5.93；暗色对 #1f232b~#262b34 实测 6.81–9.17 与 10.22–12.52 */
+  --code-text:#17638f;--code-func-text:#8a5a00;
   --border-strong:#8b95a7;
   --shadow-sm:0 1px 3px rgba(0,0,0,0.05);--shadow-md:0 2px 12px rgba(0,0,0,0.08);
   --shadow-chat:0 2px 16px rgba(0,0,0,0.06);--shadow-lg:0 8px 32px rgba(0,0,0,0.12);
@@ -25,6 +28,7 @@
   --text-primary:#e8eaf0;--text-secondary:#9aa5b5;--text-bright:#f5f6fa;
   --accent-bg:rgba(91,141,239,0.16);--accent-light:rgba(91,141,239,0.26);
   --success-text:#7bd88a;--warning-text:#f5c04a;--error-text:#ff9e94;--info-text:#6cb2ff;
+  --code-text:#7fc2ff;--code-func-text:#ffd66e;
   --shadow-sm:0 1px 3px rgba(0,0,0,0.35);--shadow-md:0 2px 12px rgba(0,0,0,0.45);
   --shadow-chat:0 2px 16px rgba(0,0,0,0.4);--shadow-lg:0 8px 32px rgba(0,0,0,0.55);
   color-scheme:dark;
@@ -36,10 +40,21 @@
     --text-primary:#e8eaf0;--text-secondary:#9aa5b5;--text-bright:#f5f6fa;
     --accent-bg:rgba(91,141,239,0.16);--accent-light:rgba(91,141,239,0.26);
     --success-text:#7bd88a;--warning-text:#f5c04a;--error-text:#ff9e94;--info-text:#6cb2ff;
+    --code-text:#7fc2ff;--code-func-text:#ffd66e;
     --shadow-sm:0 1px 3px rgba(0,0,0,0.35);--shadow-md:0 2px 12px rgba(0,0,0,0.45);
     --shadow-chat:0 2px 16px rgba(0,0,0,0.4);--shadow-lg:0 8px 32px rgba(0,0,0,0.55);
     color-scheme:dark;
   }
+}
+
+/* 暗色下图表页保持浅色模板的白底：给查看器/缩略图一圈描边与投影，
+   让“亮窗”读作刻意画布而不是布局缺陷（新生成图表的模板联动见批次 D2；
+   用 box-shadow 而非 border，避免 border 挤压 iframe 内部视口出现滚动条） */
+[data-theme="dark"] .cv-chart iframe{box-shadow:0 0 0 1px var(--border-light),var(--shadow-lg)}
+[data-theme="dark"] .chart-card-iframe iframe{box-shadow:0 0 0 1px var(--border-light)}
+@media (prefers-color-scheme: dark){
+  html:not([data-theme]) .cv-chart iframe{box-shadow:0 0 0 1px var(--border-light),var(--shadow-lg)}
+  html:not([data-theme]) .chart-card-iframe iframe{box-shadow:0 0 0 1px var(--border-light)}
 }
 *{margin:0;padding:0;box-sizing:border-box}
 html,body{height:100%;overflow:hidden}
@@ -275,8 +290,8 @@ textarea.api-input{resize:vertical;font-family:monospace}
 .trace-node{display:flex;gap:8px;padding:3px 0;border-left:2px solid var(--success);padding-left:10px;margin-left:4px}
 .trace-node.trace-failed{border-left-color:var(--error-text)}
 .trace-time{color:var(--text-secondary);flex-shrink:0;min-width:56px}
-.trace-file{color:#6af;flex-shrink:0}
-.trace-func{color:#ff6;flex-shrink:0}
+.trace-file{color:var(--code-text);flex-shrink:0}
+.trace-func{color:var(--code-func-text);flex-shrink:0}
 .trace-dur{color:var(--text-secondary);flex-shrink:0;min-width:50px}
 .trace-stat{color:var(--success-text);flex-shrink:0}
 .trace-node.trace-failed .trace-stat{color:var(--error-text)}
@@ -311,12 +326,12 @@ textarea.api-input{resize:vertical;font-family:monospace}
 .error-section{margin:8px 0}
 .error-section .section-title{color:var(--text-secondary);font-size:11px;margin-bottom:3px}
 .call-chain{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
-.chain-func{color:#ff6}.chain-arrow{color:#555}
+.chain-func{color:var(--code-func-text)}.chain-arrow{color:#555}
 .stack-trace{background:rgba(0,0,0,0.2);padding:8px;border-radius:4px}
-.stack-frame{margin:2px 0}.stack-file{color:#6af}.stack-func{color:#ff6;margin-left:8px}
+.stack-frame{margin:2px 0}.stack-file{color:var(--code-text)}.stack-func{color:var(--code-func-text);margin-left:8px}
 .stack-code{display:block;color:#ccc;margin:2px 0 2px 16px;font-size:11px}
 .local-vars{background:rgba(0,0,0,0.2);padding:8px;border-radius:4px}
-.var-row{margin:2px 0}.var-key{color:#6af}.var-val{color:var(--text-primary)}
+.var-row{margin:2px 0}.var-key{color:var(--code-text)}.var-val{color:var(--text-primary)}
 .error-summary{padding:4px 10px;font-size:11px;color:var(--error-text);margin-top:4px}
 
 .msg-progress{margin-top:6px}

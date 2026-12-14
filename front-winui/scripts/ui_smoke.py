@@ -9,7 +9,9 @@
 3. 依赖 websocket-client（.venv 已装）。
 
 用法（项目根目录）：
-    .venv\\Scripts\\python.exe front-winui\\scripts\\ui_smoke.py --out <临时目录>
+    .venv\\Scripts\\python.exe front-winui\\scripts\\ui_smoke.py [--out DIR] [--theme light|dark|system]
+
+--theme 先切换界面主题再截图（dark/light 经 setUiTheme，system 保持当前）。
 
 注意：不要用 CDP 设备模拟改宽度来验证窄屏（会干扰 iframe 内部尺寸），
 缩放真实窗口用系统 API。
@@ -71,6 +73,8 @@ class Session:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=str(Path(__file__).resolve().parents[3] / "runtime" / "ui_smoke"))
+    ap.add_argument("--theme", choices=["system", "light", "dark"], default="system",
+                    help="截图前切换界面主题；dark/light 各跑一次可得到双主题八屏")
     args = ap.parse_args()
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -78,6 +82,9 @@ def main() -> int:
     s = Session()
     # 跳过首次引导（可重复观看不影响），确保欢迎页可见
     s.js("finishOnboarding(); 1")
+    if args.theme != "system":
+        s.js(f"setUiTheme('{args.theme}'); 1")
+        time.sleep(0.4)
     results = [s.shot(out, "1_welcome")]
 
     s.js("openSettings(); 1")
@@ -93,6 +100,10 @@ def main() -> int:
         time.sleep(2.0)
         results.append(s.shot(out, "4_viewer"))
         s.js("closeChartViewer(); 1")
+        # 执行轨迹时间线（恢复历史不订阅 trace，有节点才截）
+        has_trace = s.js("(()=>{const t=document.querySelector('.trace-toggle'); if(!t) return false; t.click(); return !!document.querySelector('.trace-timeline .trace-node');})()")
+        if has_trace:
+            results.append(s.shot(out, "5_trace"))
 
     for p in results:
         print(p)
