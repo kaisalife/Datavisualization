@@ -50,12 +50,16 @@ function renderConversations(filter) {
   if (list.length === 0) {
     html += '<div style="text-align:center;color:var(--text-secondary);padding:20px;font-size:12px">没有匹配的对话</div>';
   } else {
-    html += '<div class="conv-section-label">最近</div>';
-    html += list.slice(0, Math.min(2, list.length)).map(c => convItemHtml(c)).join('');
-    if (list.length > 2) {
-      html += '<div class="conv-section-label">更早</div>';
-      html += list.slice(2).map(c => convItemHtml(c)).join('');
-    }
+    // 按日期分组（E2）：今天 / 昨天 / 本周 / 更早，空组跳过，组内保持原排序
+    const groups = [['今天', []], ['昨天', []], ['本周', []], ['更早', []]];
+    list.forEach(c => {
+      groups[_convDateGroupIndex(c.createdAt)][1].push(c);
+    });
+    groups.forEach(([label, items]) => {
+      if (!items.length) return;
+      html += '<div class="conv-section-label">' + label + '</div>';
+      html += items.map(c => convItemHtml(c)).join('');
+    });
   }
   container.innerHTML = html;
   updateConvManageButton();
@@ -69,6 +73,20 @@ function updateConvManageButton() {
   btn.setAttribute('aria-pressed', state.selectMode ? 'true' : 'false');
   btn.setAttribute('data-tip', state.selectMode ? '退出批量管理' : '批量管理对话');
   btn.setAttribute('aria-label', state.selectMode ? '退出批量管理' : '批量管理对话');
+}
+
+// 会话按日期分组的索引：0=今天 1=昨天 2=本周 3=更早
+function _convDateGroupIndex(iso) {
+  if (!iso) return 3;
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return 3;
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const t = d.getTime();
+  if (t >= startOfToday) return 0;
+  if (t >= startOfToday - 86400000) return 1;
+  if (t >= startOfToday - 6 * 86400000) return 2;
+  return 3;
 }
 
 function convItemHtml(c) {

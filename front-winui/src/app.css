@@ -113,8 +113,13 @@ input,textarea,select{font-family:inherit;font-size:inherit}
 .conv-status.failed{background:rgba(255,77,79,0.15);color:var(--error-text)}
 .conv-status.running{background:rgba(91,141,239,0.15);color:var(--accent)}
 .conv-status.pending{background:rgba(250,173,20,0.15);color:var(--warning-text)}
-.conv-actions{display:flex;gap:4px;opacity:1;transition:opacity 0.2s}
-.conversation-item:hover .conv-actions{opacity:1}
+.conv-actions{display:flex;gap:4px;opacity:0;transition:opacity 0.15s ease;pointer-events:none}
+.conversation-item:hover .conv-actions,.conversation-item:focus-within .conv-actions{opacity:1;pointer-events:auto}
+@media(hover:none){.conv-actions{opacity:1;pointer-events:auto}}
+/* 资产版本行操作同样悬浮显现（E2），触屏常显 */
+.asset-version-actions{display:flex;gap:3px;flex-shrink:0;opacity:0;transition:opacity 0.15s ease;pointer-events:none}
+.asset-version-row:hover .asset-version-actions,.asset-version-row:focus-within .asset-version-actions{opacity:1;pointer-events:auto}
+@media(hover:none){.asset-version-actions{opacity:1;pointer-events:auto}}
 .conv-action-btn{padding:2px 4px;border-radius:3px;font-size:12px;color:var(--text-secondary);background:none;border:none;cursor:pointer}
 .conv-action-btn:hover{background:var(--bg);color:var(--accent)}
 .conv-action-btn.del:hover{color:var(--error-text)}

@@ -75,6 +75,8 @@ def main() -> int:
     ap.add_argument("--out", default=str(Path(__file__).resolve().parents[3] / "runtime" / "ui_smoke"))
     ap.add_argument("--theme", choices=["system", "light", "dark"], default="system",
                     help="截图前切换界面主题；dark/light 各跑一次可得到双主题八屏")
+    ap.add_argument("--perf", action="store_true",
+                    help="运行性能基线测量（列表渲染/搜索过滤/会话打开），结果写 perf_baseline.json")
     args = ap.parse_args()
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -85,6 +87,39 @@ def main() -> int:
     if args.theme != "system":
         s.js(f"setUiTheme('{args.theme}'); 1")
         time.sleep(0.4)
+
+    if args.perf:
+        perf = s.js("""
+          (() => {
+            const out = {};
+            // 1) 300 条会话的全量渲染耗时
+            const fake = [];
+            for (let i = 0; i < 300; i++) {
+              fake.push({ id: 'fake' + i, prompt: '性能基线测试对话 ' + i + '：分析示例销售数据并生成月度趋势图表', status: 'success', createdAt: '2026-11-' + String(1 + i % 28).padStart(2, '0') + 'T10:00:00' });
+            }
+            const real = state.conversations;
+            state.conversations = fake;
+            let t0 = performance.now();
+            renderConversations('');
+            out.render_300_ms = Math.round((performance.now() - t0) * 100) / 100;
+            // 2) 300 条 + 搜索过滤的渲染耗时
+            t0 = performance.now();
+            renderConversations('性能基线');
+            out.filter_300_ms = Math.round((performance.now() - t0) * 100) / 100;
+            state.conversations = real;
+            renderConversations('');
+            // 3) 恢复真实列表后的单次渲染（对照组）
+            t0 = performance.now();
+            renderConversations('');
+            out.render_real_ms = Math.round((performance.now() - t0) * 100) / 100;
+            return out;
+          })()
+        """)
+        perf_path = out / "perf_baseline.json"
+        perf_path.write_text(json.dumps(perf, ensure_ascii=False, indent=2), encoding="utf-8")
+        print("perf:", json.dumps(perf, ensure_ascii=False))
+        print("perf baseline ->", perf_path)
+
     results = [s.shot(out, "1_welcome")]
 
     s.js("openSettings(); 1")
