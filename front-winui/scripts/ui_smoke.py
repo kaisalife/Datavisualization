@@ -1,0 +1,104 @@
+"""前端界面冒烟：经 CDP 依次截图欢迎页 / 设置 / 会话 / 查看器。
+
+前置条件：
+1. 后端已运行（.venv\\Scripts\\python.exe app.py，/api/health 可访问）；
+2. 前端以远程调试端口启动：
+   $env:BACKEND_URL="http://127.0.0.1:5000"
+   $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--remote-debugging-port=9222"
+   .\\dist\\release\\frontend\\datavisual-winui.exe
+3. 依赖 websocket-client（.venv 已装）。
+
+用法（项目根目录）：
+    .venv\\Scripts\\python.exe front-winui\\scripts\\ui_smoke.py --out <临时目录>
+
+注意：不要用 CDP 设备模拟改宽度来验证窄屏（会干扰 iframe 内部尺寸），
+缩放真实窗口用系统 API。
+
+改前端资源后必须重新 `cargo build --target x86_64-pc-windows-gnu`
+（app.html/css/js 是 include_str! 编译进二进制），再跑本脚本核对界面。
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import json
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+import websocket
+
+CDP = "http://127.0.0.1:9222/json"
+
+
+def _target() -> dict:
+    data = json.load(urllib.request.urlopen(CDP))
+    for t in data:
+        if t.get("type") == "page" and t.get("webSocketDebuggerUrl"):
+            return t
+    raise RuntimeError("没有可用的 CDP page 目标；前端需带 --remote-debugging-port=9222 启动")
+
+
+class Session:
+    def __init__(self) -> None:
+        self.ws = websocket.create_connection(_target()["webSocketDebuggerUrl"], timeout=30)
+        self._id = 0
+
+    def call(self, method: str, **params):
+        self._id += 1
+        self.ws.send(json.dumps({"id": self._id, "method": method, "params": params}))
+        while True:
+            msg = json.loads(self.ws.recv())
+            if msg.get("id") == self._id:
+                return msg.get("result", {})
+
+    def js(self, expr: str):
+        r = self.call("Runtime.evaluate", expression=expr, returnByValue=True, userGesture=True)
+        res = r.get("result", {})
+        if "exceptionDetails" in res:
+            raise RuntimeError(f"JS 执行失败: {json.dumps(res['exceptionDetails'], ensure_ascii=False)[:300]}")
+        return res.get("value")
+
+    def shot(self, out: Path, name: str) -> Path:
+        time.sleep(0.9)
+        data = self.call("Page.captureScreenshot", format="png")["data"]
+        p = out / f"{name}.png"
+        p.write_bytes(base64.b64decode(data))
+        return p
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default=str(Path(__file__).resolve().parents[3] / "runtime" / "ui_smoke"))
+    args = ap.parse_args()
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+
+    s = Session()
+    # 跳过首次引导（可重复观看不影响），确保欢迎页可见
+    s.js("finishOnboarding(); 1")
+    results = [s.shot(out, "1_welcome")]
+
+    s.js("openSettings(); 1")
+    time.sleep(1.2)
+    results.append(s.shot(out, "2_settings"))
+    s.js("closeSettings(); 1")
+
+    opened = s.js("(()=>{const r=document.querySelector('#convList [data-action=open]'); if(r) r.click(); return !!r;})()")
+    time.sleep(3.5)
+    if opened:
+        results.append(s.shot(out, "3_chat"))
+        s.js("(()=>{const c=document.querySelector('.chart-card'); if(c) c.click(); return 1;})()")
+        time.sleep(2.0)
+        results.append(s.shot(out, "4_viewer"))
+        s.js("closeChartViewer(); 1")
+
+    for p in results:
+        print(p)
+    print("done: 对比上一轮截图检查布局/颜色/滚动条回归")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
