@@ -42,6 +42,13 @@ async def ingest_data_source(model_, first_file_stem: str, agent_logs: list):
     if ingest is None:
         raise ConfigError("data_ingestion 模块未安装，请检查依赖")
 
+    clean_rules = getattr(model_, "clean_rules", None)
+    if clean_rules is not None and not isinstance(clean_rules, dict):
+        clean_rules = None
+    if clean_rules:
+        steps = clean_rules.get("steps") if isinstance(clean_rules, dict) else None
+        agent_logs.append(f"🧹 应用清洗规则：{len(steps or [])} 步")
+
     try:
         if model_.file_paths:
             # user_prompt 透传给多模态 reader：图片/PDF 抽取表格时据此选主表
@@ -63,6 +70,7 @@ async def ingest_data_source(model_, first_file_stem: str, agent_logs: list):
                     hint=vision_hint,
                     vision_cfg=vision_cfg,
                     multi_table=multi_table,
+                    clean_rules=clean_rules,
                 )
             else:
                 source = DataSource(
@@ -71,7 +79,7 @@ async def ingest_data_source(model_, first_file_stem: str, agent_logs: list):
                     name=first_file_stem,
                     options=build_file_options(vision_hint, vision_cfg, multi_table),
                 )
-                profile = await ingest(source)
+                profile = await ingest(source, clean_rules=clean_rules)
         elif model_.db_config:
             db_type = model_.db_config.get("type", "postgresql")
             source = DataSource(
@@ -80,7 +88,7 @@ async def ingest_data_source(model_, first_file_stem: str, agent_logs: list):
                 db_config=model_.db_config,
                 options={"tables": model_.db_config.get("tables"), "query": model_.db_config.get("query")},
             )
-            profile = await ingest(source)
+            profile = await ingest(source, clean_rules=clean_rules)
         elif model_.api_config:
             api_cfg = model_.api_config
             source = DataSource(
@@ -95,7 +103,7 @@ async def ingest_data_source(model_, first_file_stem: str, agent_logs: list):
                     "api_type": api_cfg.get("api_type"),
                 },
             )
-            profile = await ingest(source)
+            profile = await ingest(source, clean_rules=clean_rules)
         else:
             raise ConfigError("必须提供文件、数据库或 API 配置")
     except Exception as e:

@@ -84,6 +84,8 @@ class DataProfile:
     detected_patterns: list[str] = field(default_factory=list)       # time_series / categorical_comparison
     degraded: bool = False                                     # ★ 主表降级标记
     degraded_reason: str = ""                                  # ★ 降级原因
+    quality: dict | None = None                                # ★ 数据体检（data_cleaning.quality）
+    clean_log: dict | None = None                              # ★ 清洗执行日志（应用 clean_rules 时）
 
     def runs_series(self, series_id: str) -> "SemanticSeries | None":
         """按 series_id 从本会话目录解析语义 series；无目录时返回 None。"""

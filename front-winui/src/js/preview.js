@@ -126,6 +126,40 @@ function _dpViewsList(profile) {
   return '<div class="dp-list">' + rows + '</div>';
 }
 
+// 数据体检（批次 2）：质量分 + 问题标签 + 已应用清洗的日志（只读展示）
+function _dpQualityHtml(profile) {
+  const q = profile.quality;
+  const log = profile.clean_log;
+  if (!q && !log) return '';
+  let html = '<div class="dp-section"><div class="dp-section-title">数据体检</div>';
+  if (q) {
+    const score = typeof q.score === 'number' ? q.score : null;
+    const issues = Array.isArray(q.issues) ? q.issues : [];
+    if (score !== null) {
+      const level = score >= 85 ? 'good' : score >= 60 ? 'mid' : 'low';
+      html += '<div class="dp-quality"><span class="dp-quality-score dp-score-' + level +
+        '">质量分 ' + score + '</span><span class="dp-muted">' +
+        escHtml((q.rows || 0) + ' 行 · ' + (q.cols || 0) + ' 列') + '</span></div>';
+    }
+    if (issues.length) {
+      html += '<div class="dp-quality-issues">' + issues.slice(0, 6).map(i =>
+        '<span class="dp-issue-chip">' + escHtml(i) + '</span>').join('') + '</div>';
+    } else {
+      html += '<div class="dp-muted">未发现明显数据质量问题</div>';
+    }
+  }
+  if (log) {
+    if (log.ok) {
+      const steps = (log.steps || []).map(s => (s.op || '') + (s.detail ? '：' + s.detail : ''));
+      html += '<div class="dp-clean-log">已应用清洗：' + escHtml(steps.join('；')) +
+        '（' + (log.rows_before || 0) + ' → ' + (log.rows_after || 0) + ' 行）</div>';
+    } else {
+      html += '<div class="dp-warning">清洗未生效：' + escHtml(log.error || '') + '</div>';
+    }
+  }
+  return html + '</div>';
+}
+
 function showDataPreview(payload) {
   let parsed;
   try {
@@ -162,6 +196,7 @@ function showDataPreview(payload) {
         (related ? ' · ' + related + ' 个关联表' : '') + '</div>' +
       degraded +
     '</div>' +
+    _dpQualityHtml(profile) +
     '<div class="dp-section"><div class="dp-section-title">字段</div>' +
       '<div class="dp-schema">' + (schemaHtml || '<span class="dp-muted">无字段信息</span>') + '</div></div>' +
     '<div class="dp-section"><div class="dp-section-title">数据预览（前 ' + ((profile.preview || []).length) + ' 行）</div>' +

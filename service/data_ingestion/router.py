@@ -89,6 +89,7 @@ def _assemble_profile(
     raw_tables: list[RawTable],
     session_dir: Path,
     save_raw: bool = False,
+    clean_rules: dict | None = None,
 ) -> DataProfile:
     """把 reader 产出的 RawTable 拆分 series、落盘，组装主 DataProfile。
 
@@ -97,6 +98,9 @@ def _assemble_profile(
         session_dir: 当前会话目录（系列 parquet + manifest.json 落于此）
         save_raw: True 时把归一化后的原始表也落盘到 ``<session>/raw/``，
             供数据预览页导出「抽表结果」；图表任务默认关闭
+        clean_rules: 清洗规则（data_cleaning.applier 格式），在数值归一化之后、
+            拆 series 之前应用；规则与日志随会话落盘，原始表先于清洗保存，
+            导出可对照清洗前后（FR-07/09）
 
     Returns:
         主 DataProfile（series_catalog 含全部 series，related_tables 含其余表）
@@ -113,6 +117,35 @@ def _assemble_profile(
     if save_raw:
         _save_raw_tables(raw_tables, session_dir)
 
+    # 数据体检 + 清洗规则（批次 2）：体检总是执行（只读），
+    # 清洗仅在提供规则时进行；失败即停，保持原表并记录日志。
+    quality_map: dict[str, dict] = {}
+    clean_log: dict | None = None
+    if clean_rules:
+        _persist_clean_meta(session_dir, clean_rules, key="clean_rules.json")
+        for rt in raw_tables:
+            if getattr(rt, "df", None) is None or rt.df.empty:
+                continue
+            from service.data_cleaning.applier import apply_rules
+
+            df_clean, log = apply_rules(rt.df, clean_rules)
+            if not log.get("ok"):
+                clean_log = log
+                quality_map[rt.name] = {"error": log.get("error")}
+                continue
+            if clean_log is None:
+                clean_log = log
+            rt.df = df_clean
+    for rt in raw_tables:
+        if getattr(rt, "df", None) is None or rt.df.empty:
+            continue
+        from service.data_cleaning.quality import profile_quality
+
+        quality_map[rt.name] = profile_quality(rt.df)
+
+    if clean_log:
+        _persist_clean_meta(session_dir, clean_log, key="clean_log.json")
+
     catalog = build_series_catalog(raw_tables, session_dir)
 
     # 主 profile 用第一个 raw table 的画像
@@ -122,6 +155,8 @@ def _assemble_profile(
     )
     profile.session_dir = str(session_dir)
     profile.series_catalog = catalog
+    profile.quality = quality_map.get(primary.name)
+    profile.clean_log = clean_log
     # ★ 透传降级信息（任一 raw_table 降级即标记）
     for rt in raw_tables:
         if rt.degraded:
@@ -136,10 +171,22 @@ def _assemble_profile(
             p = build_profile_from_df(rt.df, rt.name, rt.source_kind, rt.source_path)
             p.session_dir = str(session_dir)
             p.series_catalog = catalog
+            p.quality = quality_map.get(rt.name)
+            p.clean_log = clean_log
             related.append(p)
         profile.related_tables = related
 
     return profile
+
+
+def _persist_clean_meta(session_dir: Path, payload: dict, *, key: str) -> None:
+    """把清洗规则 / 日志随会话落盘（可复现，弱依赖：失败仅记日志）。"""
+    try:
+        path = Path(session_dir) / key
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=2)
+    except Exception as exc:
+        logger.warning("clean_meta_persist_failed", key=key, error=str(exc))
 
 
 def _save_raw_tables(raw_tables: list[RawTable], session_dir: Path) -> None:
@@ -180,7 +227,7 @@ def _save_raw_tables(raw_tables: list[RawTable], session_dir: Path) -> None:
 
 
 @trace(category="ingest")
-async def ingest(source: DataSource) -> DataProfile:
+async def ingest(source: DataSource, clean_rules: dict | None = None) -> DataProfile:
     """统一数据接入入口（v4，无 DuckDB）。
 
     分配会话目录 -> 路由 reader（返回 list[RawTable]）-> 拆分 series 落盘 -> 组装 DataProfile。
@@ -188,6 +235,7 @@ async def ingest(source: DataSource) -> DataProfile:
 
     Args:
         source: 数据源描述
+        clean_rules: 可选清洗规则（批次 2），在拆 series 前应用
 
     Returns:
         DataProfile 对象（含 series_catalog）
@@ -201,7 +249,7 @@ async def ingest(source: DataSource) -> DataProfile:
         t_route = time.perf_counter()
         save_raw = bool((source.options or {}).get("save_raw"))
         profile = await asyncio.to_thread(
-            _assemble_profile, raw_tables, session_dir, save_raw
+            _assemble_profile, raw_tables, session_dir, save_raw, clean_rules
         )
         t_assemble = time.perf_counter()
         logger.info(
@@ -504,6 +552,7 @@ async def ingest_files(
     vision_cfg: dict | None = None,
     multi_table: bool = False,
     save_raw: bool = False,
+    clean_rules: dict | None = None,
 ) -> DataProfile:
     """接入多个文件到同一个会话目录。
 
@@ -517,6 +566,7 @@ async def ingest_files(
         vision_cfg: 视觉模型凭证 {"base_url","api_key"}（透传给多模态 reader）
         multi_table: True 时抽出每张表（一图多表 / PDF 多表 / Office 内嵌图多表）
         save_raw: True 时把原始表额外落盘，供数据预览导出
+        clean_rules: 可选清洗规则（批次 2），所有表统一应用
 
     Returns:
         主 DataProfile (related_tables 包含其余文件)
@@ -535,7 +585,8 @@ async def ingest_files(
                 path=paths[0],
                 name=name,
                 options=options,
-            )
+            ),
+            clean_rules=clean_rules,
         )
 
     t0 = time.perf_counter()
@@ -579,7 +630,7 @@ async def ingest_files(
             all_raw.extend(raws)
 
         profile = await asyncio.to_thread(
-            _assemble_profile, all_raw, session_dir, save_raw
+            _assemble_profile, all_raw, session_dir, save_raw, clean_rules
         )
         logger.info(
             "ingest_files assemble",

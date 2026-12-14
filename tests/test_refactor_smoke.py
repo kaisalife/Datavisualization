@@ -381,7 +381,7 @@ class TestCoreOptimizations:
                 )
             ]
 
-        def fake_assemble(raws, session_dir, save_raw):
+        def fake_assemble(raws, session_dir, save_raw, clean_rules=None):
             return SimpleNamespace(
                 related_tables=raws,
                 series_catalog=None,

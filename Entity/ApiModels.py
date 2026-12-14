@@ -17,6 +17,7 @@ class GenerateChartWithPromptRequest(BaseModel):
     skill_prompt: Optional[str] = ""  # 技能提示词
     viz_mode: Optional[str] = "auto"  # "auto" | "chart" | "scientific"
     multi_table: Optional[bool] = False  # True = 抽出图片/PDF/Office 内嵌图片中的所有表
+    clean_rules: Optional[Dict[str, Any]] = None  # 清洗规则（data_cleaning 格式），拆 series 前应用
 
 
 class OptimizeChartRequest(BaseModel):

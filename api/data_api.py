@@ -65,6 +65,21 @@ def data_profile():
         "yes",
         "on",
     }
+    clean_rules = None
+    raw_rules = (request.form.get("clean_rules") or "").strip()
+    if raw_rules:
+        try:
+            from service.data_cleaning.rules import CleaningRules
+
+            parsed = parse_json_object(raw_rules, "clean_rules")
+            CleaningRules.model_validate(parsed)
+            clean_rules = parsed
+        except ValueError as e:
+            return jsonify(ErrorResponse(detail=str(e)).model_dump()), 400
+        except Exception as e:  # pydantic ValidationError 等
+            return jsonify(
+                ErrorResponse(detail=f"clean_rules 非法：{e}").model_dump()
+            ), 400
     vision_cfg = {
         "base_url": (request.form.get("model_url") or "").strip(),
         "api_key": (request.form.get("model_api_key") or "").strip(),
@@ -107,6 +122,7 @@ def data_profile():
                         vision_cfg=vision_cfg,
                         multi_table=multi_table,
                         save_raw=True,
+                        clean_rules=clean_rules,
                     )
                 options = build_file_options(hint, vision_cfg, multi_table)
                 options["save_raw"] = True
@@ -116,7 +132,8 @@ def data_profile():
                         path=saved_paths[0],
                         name=saved_names[0],
                         options=options,
-                    )
+                    ),
+                    clean_rules=clean_rules,
                 )
 
             if db_config is not None:
@@ -131,7 +148,8 @@ def data_profile():
                             "query": db_config.get("query"),
                             "save_raw": True,
                         },
-                    )
+                    ),
+                    clean_rules=clean_rules,
                 )
 
             return await ingest(
@@ -147,7 +165,8 @@ def data_profile():
                         "api_type": api_config.get("api_type"),
                         "save_raw": True,
                     },
-                )
+                ),
+                clean_rules=clean_rules,
             )
 
         profile = asyncio.run(_run())
@@ -157,9 +176,128 @@ def data_profile():
         result["exports"] = _build_exports(profile, session_id)
         result["raw_tables"] = _build_raw_exports(session_id)
         result["views"] = _build_views_list(session_id)
+        result["quality"] = profile.quality
+        result["clean_log"] = profile.clean_log
         return jsonify({"profile": result, "file_count": len(saved_paths)}), 200
     except DataTooLargeError as e:
         # 数据接入内存护栏：明确告诉用户超限原因与处理方式，而不是 500
+        return jsonify(ErrorResponse(detail=str(e)).model_dump()), 400
+    except Exception as e:
+        return jsonify(ErrorResponse(detail=f"{type(e).__name__}: {e}").model_dump()), 500
+
+
+@data_bp.route("/data-clean/suggest", methods=["POST"])
+@monitor_response("data_api:clean_suggest")
+def data_clean_suggest():
+    """数据体检 + 清洗建议（确定性规则，不调用 LLM）。
+
+    请求与 /api/data-profile 相同（files / db_config / api_config 三选一）。
+    返回 {"quality", "auto", "confirm", "session_id"}：auto 为零风险自动项，
+    confirm 为需用户勾选的改动项；选定后把规则放回 /api/data-profile 的
+    ``clean_rules`` 字段即可应用。
+    """
+    from service.data_ingestion.limits import DataTooLargeError
+
+    auth_error = check_api_key()
+    if auth_error:
+        return auth_error
+
+    try:
+        db_config = parse_json_object(request.form.get("db_config"), "db_config")
+        api_config = parse_json_object(request.form.get("api_config"), "api_config")
+        db_type = validate_source_configs(db_config, api_config)
+    except ValueError as e:
+        return jsonify(ErrorResponse(detail=str(e)).model_dump()), 400
+
+    hint = (request.form.get("hint") or "").strip()
+    multi_table = (request.form.get("multi_table") or "").strip().lower() in {
+        "1", "true", "yes", "on",
+    }
+    vision_cfg = {
+        "base_url": (request.form.get("model_url") or "").strip(),
+        "api_key": (request.form.get("model_api_key") or "").strip(),
+        "model": (request.form.get("model_type") or "").strip(),
+    }
+    if not any(vision_cfg.values()):
+        vision_cfg = None
+
+    files = request.files.getlist("files")
+    saved_paths = []
+    saved_names = []
+    for f in files:
+        if not f or not f.filename:
+            continue
+        original_name = Path(f.filename).name
+        if not original_name:
+            continue
+        save_path = get_upload_dir() / f"{uuid.uuid4().hex}_{original_name}"
+        f.save(str(save_path))
+        saved_paths.append(str(save_path))
+        saved_names.append(Path(original_name).stem)
+
+    if not saved_paths and db_config is None and api_config is None:
+        return jsonify(
+            ErrorResponse(detail="必须提供 files、db_config 或 api_config").model_dump()
+        ), 400
+
+    try:
+        from service.data_ingestion import DataSource, build_file_options, ingest, ingest_files
+
+        async def _run():
+            if saved_paths:
+                if len(saved_paths) > 1:
+                    return await ingest_files(
+                        saved_paths, names=saved_names, hint=hint,
+                        vision_cfg=vision_cfg, multi_table=multi_table, save_raw=True,
+                    )
+                options = build_file_options(hint, vision_cfg, multi_table)
+                options["save_raw"] = True
+                return await ingest(
+                    DataSource(kind="file", path=saved_paths[0],
+                               name=saved_names[0], options=options)
+                )
+            if db_config is not None:
+                return await ingest(
+                    DataSource(kind="database", db_type=db_type, db_config=db_config,
+                               name=db_config.get("name") or None,
+                               options={"tables": db_config.get("tables"),
+                                        "query": db_config.get("query"), "save_raw": True})
+                )
+            return await ingest(
+                DataSource(kind="api", path=api_config.get("url") or api_config.get("api_type"),
+                           name=api_config.get("name"), api_params=api_config.get("params"),
+                           options={"method": api_config.get("method", "GET"),
+                                    "headers": api_config.get("headers"),
+                                    "body": api_config.get("body"),
+                                    "api_type": api_config.get("api_type"), "save_raw": True})
+            )
+
+        profile = asyncio.run(_run())
+        session_id = Path(profile.session_dir).name if profile.session_dir else ""
+        from service.data_cleaning.proposer import suggest_rules
+
+        df = None
+        try:
+            df = _raw_frame(Path(profile.session_dir), 0)
+        except Exception:
+            df = None
+        if df is None or len(df) == 0:
+            return jsonify({
+                "session_id": session_id,
+                "quality": profile.quality,
+                "auto": [],
+                "confirm": [],
+                "file_count": len(saved_paths),
+            }), 200
+        suggestions = suggest_rules(df)
+        return jsonify({
+            "session_id": session_id,
+            "quality": suggestions.get("quality") or profile.quality,
+            "auto": suggestions.get("auto", []),
+            "confirm": suggestions.get("confirm", []),
+            "file_count": len(saved_paths),
+        }), 200
+    except DataTooLargeError as e:
         return jsonify(ErrorResponse(detail=str(e)).model_dump()), 400
     except Exception as e:
         return jsonify(ErrorResponse(detail=f"{type(e).__name__}: {e}").model_dump()), 500

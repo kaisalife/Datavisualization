@@ -75,6 +75,21 @@ def generate_chart_with_prompt():
             "yes",
             "on",
         }
+        # 清洗规则（批次 2）：JSON 字符串，校验失败直接 400
+        clean_rules = None
+        raw_rules = (request.form.get("clean_rules") or "").strip()
+        if raw_rules:
+            try:
+                from service.data_cleaning.rules import CleaningRules
+
+                clean_rules = parse_json_object(raw_rules, "clean_rules")
+                CleaningRules.model_validate(clean_rules)
+            except ValueError as e:
+                return jsonify(ErrorResponse(detail=str(e)).model_dump()), 400
+            except Exception as e:
+                return jsonify(
+                    ErrorResponse(detail=f"clean_rules 非法：{e}").model_dump()
+                ), 400
 
         # --- 数据库源 / API 源（JSON string，共用早失败校验）---
         try:
@@ -101,6 +116,7 @@ def generate_chart_with_prompt():
             skill_prompt=skill_prompt,
             viz_mode=viz_mode,
             multi_table=multi_table,
+            clean_rules=clean_rules,
         )
 
         # --- 提交任务 ---
