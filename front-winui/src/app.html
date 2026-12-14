@@ -153,13 +153,14 @@
           </div>
           <div class="chat-input-hint">
             <div class="mode-chips">
-              <button class="mode-chip active" data-mode="auto" aria-pressed="true" onclick="selectMode(this,'auto')" data-tip="Auto：自动判断图表类型与分析角度">Auto</button>
-              <button class="mode-chip" data-mode="chart" aria-pressed="false" onclick="selectMode(this,'chart')" data-tip="Chart：常规业务图表，突出对比与趋势">Chart</button>
-              <button class="mode-chip" data-mode="scientific" aria-pressed="false" onclick="selectMode(this,'scientific')" data-tip="Scientific：科研风格分析，侧重分布与统计">Scientific</button>
-              <button class="mode-chip" id="multi-table-chip" aria-pressed="false" onclick="toggleMultiTable()" data-tip="图片 / PDF / Office 内嵌图片含多张表时，全部抽取后分别出图" aria-label="多表抽取">多表抽取</button>
+              <button class="mode-chip active" data-mode="auto" aria-pressed="true" onclick="selectMode(this,'auto')" data-tip="Auto：自动判断图表类型与分析角度">自动</button>
+              <button class="mode-chip" data-mode="chart" aria-pressed="false" onclick="selectMode(this,'chart')" data-tip="Chart：常规业务图表，突出对比与趋势">智能图表</button>
+              <button class="mode-chip" data-mode="scientific" aria-pressed="false" onclick="selectMode(this,'scientific')" data-tip="Scientific：科研风格分析，侧重分布与统计">科研分析</button>
+              <span class="chip-group-divider" role="separator" aria-label="附加能力"></span><button class="mode-chip" id="multi-table-chip" aria-pressed="false" onclick="toggleMultiTable()" data-tip="图片 / PDF / Office 内嵌图片含多张表时，全部抽取后分别出图" aria-label="多表抽取">多表抽取</button>
               <select class="mode-select" id="chart-template-select" onchange="selectChartTemplate(this.value)" data-tip="图表视觉模板；只影响新生成/优化的图表" aria-label="图表视觉模板">
+                <option value="" selected>跟随界面主题</option>
                 <option value="business">商务蓝</option>
-                <option value="editorial" selected>雅致报告</option>
+                <option value="editorial">雅致报告</option>
                 <option value="vibrant">鲜明活力</option>
                 <option value="dark">深色科技</option>
                 <option value="consulting">咨询极简</option>

@@ -23,9 +23,36 @@ function _settingsFocusField(id) {
 }
 
 function _settingsValidationError(message, fieldId) {
+  _showFieldError(fieldId, message);
   window.app.showToast(message, 'error');
   _settingsFocusField(fieldId);
   return false;
+}
+
+// 字段级内联错误（D1）：错误显示在字段正下方并标 aria-invalid；
+// 用户修改该字段后自动清除。Toast 保留作为汇总提示。
+function _showFieldError(fieldId, message) {
+  const el = document.getElementById(fieldId);
+  if (!el) return;
+  const host = el.closest('.settings-field') || el.parentElement;
+  if (!host) return;
+  let err = host.querySelector('.field-error');
+  if (!message) {
+    if (err) err.remove();
+    el.removeAttribute('aria-invalid');
+    return;
+  }
+  el.setAttribute('aria-invalid', 'true');
+  if (!err) {
+    err = document.createElement('div');
+    err.className = 'field-error';
+    err.setAttribute('role', 'alert');
+    host.appendChild(err);
+    const clear = () => _showFieldError(fieldId, '');
+    el.addEventListener('input', clear);
+    el.addEventListener('change', clear);
+  }
+  err.textContent = message;
 }
 
 function _settingsTabButton(pane, icon, label, count) {

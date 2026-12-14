@@ -363,7 +363,12 @@ textarea.api-input{resize:vertical;font-family:monospace}
 .task-status-cancel:hover{border-color:var(--error-text);background:rgba(255,77,79,.06)}
 .chat-input-inner{max-width:820px;margin:0 auto}
 .chat-input-box{position:relative;background:var(--bg-secondary);border:1px solid var(--border);border-radius:var(--radius-xl);padding:10px 14px;box-shadow:var(--shadow-chat);transition:var(--transition)}
-.chat-input-box:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-light),var(--shadow-chat)}
+.chat-input-box:focus-within{border-color:var(--accent-strong);box-shadow:0 0 0 3px var(--accent-light),var(--shadow-chat)}
+/* 输入区 chips 分组分隔（D2）：模式组 | 附加能力组 */
+.chip-group-divider{width:1px;height:16px;background:var(--border);margin:0 2px;flex-shrink:0}
+/* 字段级内联校验错误（D1） */
+.field-error{font-size:12px;color:var(--error-text);margin-top:4px;line-height:1.4}
+.settings-modal [aria-invalid="true"]{border-color:var(--error-text)}
 .chat-input-box.dragover{border-color:var(--accent);background:var(--accent-bg)}
 .file-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
 .file-chip{display:flex;align-items:center;gap:6px;padding:3px 10px;background:var(--accent-bg);border:1px solid var(--accent-light);border-radius:16px;font-size:12px;color:var(--accent)}

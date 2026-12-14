@@ -621,7 +621,9 @@ function selectChartTemplate(value) {
     _persistUiState();
     return;
   }
-  state.chartTemplate = CHART_TEMPLATE_KEYS.indexOf(value) >= 0 ? value : 'editorial';
+  // '' = 「跟随界面主题」：按当前有效主题解析（暗色 → dark 模板，浅色 → editorial）；
+  // 显式选择了具体模板的用户不受联动影响
+  state.chartTemplate = (value === '' || CHART_TEMPLATE_KEYS.indexOf(value) >= 0) ? value : 'editorial';
   state.customChartTemplate = null;
   const el = document.getElementById('chart-template-select');
   if (el) el.value = state.chartTemplate;
@@ -685,7 +687,10 @@ function _chartConfigPayload() {
       if (parsed && typeof parsed === 'object') cfg = parsed;
     } catch (e) {}
   }
-  const chosen = String(state.chartTemplate || 'editorial');
+  let chosen = String(state.chartTemplate || '');
+  if (chosen === '') {
+    chosen = (typeof _effectiveTheme === 'function' && _effectiveTheme() === 'dark') ? 'dark' : 'editorial';
+  }
   cfg.template = (
     state.customChartTemplate && chosen.indexOf('custom') === 0
       ? state.customChartTemplate

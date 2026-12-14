@@ -799,6 +799,14 @@ function setUiTheme(t) {
   if (typeof _persistUiState === 'function') _persistUiState();
 }
 
+// 界面当前有效主题（跟随系统时查 prefers-color-scheme）
+function _effectiveTheme() {
+  const t = document.documentElement.dataset.theme;
+  if (t === 'dark' || t === 'light') return t;
+  try { return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; }
+  catch (e) { return 'light'; }
+}
+
 // 后端状态探测：先切成“检查中”，避免点击后没有任何反馈。
 function checkBackend() {
   const el = document.getElementById('backendStatus');
