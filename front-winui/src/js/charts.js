@@ -18,14 +18,48 @@ function mountChartThumb(wrap) {
   if (!wrap || wrap.dataset.mounted === '1') return;
   const src = wrap.dataset.src;
   if (!src) return;
+  _queueThumbMount(wrap);
+}
+
+// 多张图同时进入视口时逐张挂载（间隔 150ms）：每个图表页内联了 ~1.1MB 的
+// echarts，同时解析多个 iframe 会把首屏卡住。挂载期间显示加载占位。
+const _thumbMountQueue = [];
+let _thumbMountBusy = false;
+function _queueThumbMount(wrap) {
+  if (_thumbMountQueue.indexOf(wrap) !== -1) return;
+  _thumbMountQueue.push(wrap);
+  _drainThumbMountQueue();
+}
+function _drainThumbMountQueue() {
+  if (_thumbMountBusy || !_thumbMountQueue.length) return;
+  const wrap = _thumbMountQueue.shift();
+  // 排队期间可能已被滚出视口卸载或换成别的会话，跳过过期任务
+  if (!wrap.isConnected || wrap.dataset.mounted === '1') {
+    _drainThumbMountQueue();
+    return;
+  }
+  _thumbMountBusy = true;
+  _createThumbIframe(wrap);
+  setTimeout(function() {
+    _thumbMountBusy = false;
+    _drainThumbMountQueue();
+  }, 150);
+}
+
+function _createThumbIframe(wrap) {
+  const src = wrap.dataset.src;
+  wrap.classList.add('thumb-loading');
   const ifr = document.createElement('iframe');
   ifr.src = src;
   ifr.sandbox = 'allow-scripts allow-same-origin';
   ifr.setAttribute('tabindex', '-1');
   ifr.setAttribute('aria-hidden', 'true');
+  ifr.addEventListener('load', function() {
+    wrap.classList.remove('thumb-loading');
+    fitChartThumb(wrap);
+  });
   wrap.appendChild(ifr);
   wrap.dataset.mounted = '1';
-  ifr.addEventListener('load', function() { fitChartThumb(wrap); });
   fitChartThumb(wrap);
 }
 
@@ -49,6 +83,8 @@ function fitChartThumb(wrap) {
 
 // 全屏查看器 iframe 同样按容器适配：容器窄于 900px 时整体缩小（避免右侧被裁掉），
 // 容器更宽时保持 1:1（不放大，避免模糊），居中显示。
+// 注意必须在查看器可见（.show 已加上）之后调用：display:none 时容器尺寸为 0，
+// 直接返回会让 iframe 退回浏览器默认的 300×150（2026-12-14 审查发现的缺陷）。
 function fitChartViewer() {
   const ifr = document.getElementById('cvIframe');
   const wrap = ifr && ifr.parentElement;
@@ -63,6 +99,12 @@ function fitChartViewer() {
   ifr.style.left = Math.max(0, (w - THUMB_SRC_W * scale) / 2) + 'px';
   ifr.style.top = Math.max(0, (h - THUMB_SRC_H * scale) / 2) + 'px';
 }
+
+// iframe 内容加载完成后再适配一次，防止加载期间容器尺寸变化
+(function() {
+  const cv = document.getElementById('cvIframe');
+  if (cv) cv.addEventListener('load', fitChartViewer);
+})();
 
 // 窗口宽度变化时重新适配已挂载的缩略图（合并到一帧，避免每张图各算一次）
 let _thumbFitScheduled = false;
@@ -83,6 +125,7 @@ function unmountChartThumb(wrap) {
   const ifr = wrap.querySelector('iframe');
   if (ifr) ifr.remove();
   wrap.dataset.mounted = '';
+  wrap.classList.remove('thumb-loading');
 }
 
 function _observeThumb(wrap) {
@@ -324,7 +367,6 @@ function openChartViewer(item) {
   const nextSrc = item.path || '';
   // 同一张图重复打开时不重新加载 1MB+ 的图表页面
   if (cvIframe.getAttribute('src') !== nextSrc) cvIframe.src = nextSrc;
-  fitChartViewer();
   document.getElementById('cvType').textContent = item.chartType || '-';
   document.getElementById('cvStatus').innerHTML = item.status === 'success' ? '<span style="color:var(--success)">● 生成成功</span>' : '<span style="color:var(--error)">● 失败</span>';
   document.getElementById('cvFile').textContent = item.title || item.path || '-';
@@ -354,6 +396,8 @@ function openChartViewer(item) {
   document.getElementById('cvCode').textContent = item.code || '暂无代码';
   resetChartCodeEdit();
   document.getElementById('chartViewer').classList.add('show');
+  // 关键：必须在 show 之后调用——display:none 时容器尺寸为 0，fit 会直接返回
+  fitChartViewer();
 }
 
 function closeChartViewer() {

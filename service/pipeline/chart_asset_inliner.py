@@ -145,6 +145,30 @@ def inline_echarts_assets(
     return _SCRIPT_RE.sub(_replace, html), inlined, kept_cdn
 
 
+_BODY_MARGIN_STYLE = '<style id="dvs-body-margin">html,body{margin:0;padding:0}</style>'
+_BODY_MARGIN_MARK = 'id="dvs-body-margin"'
+
+
+def ensure_body_margin(html: str) -> str:
+    """给图表页注入 ``body{margin:0}``（幂等，用唯一 id 标记防重复）。
+
+    pyecharts 容器固定 900×500，浏览器 UA 默认给 body 8px 外边距，文档变成
+    908×516——前端缩略图/查看器的 iframe 视口恰好是 900×500，必然溢出出现
+    内部滚动条。注意 toolbox 的 saveAsImage JS 字符串里含 ``<body style=
+    "margin:0;">`` 字面量，不能靠它判断，必须用注入标记。
+    """
+    if _BODY_MARGIN_MARK in html:
+        return html
+    if "</head>" in html:
+        return html.replace("</head>", _BODY_MARGIN_STYLE + "</head>", 1)
+    if "<body" in html:
+        i = html.find("<body")
+        j = html.find(">", i)
+        if j != -1:
+            return html[: j + 1] + _BODY_MARGIN_STYLE + html[j + 1 :]
+    return html
+
+
 def inline_rendered_html(path: str | Path, **kwargs: Any) -> tuple[int, int]:
     """对渲染产物就地内联（chart_sandbox 的 _patched_render 调用）。
 
@@ -154,7 +178,8 @@ def inline_rendered_html(path: str | Path, **kwargs: Any) -> tuple[int, int]:
     chart_file = Path(path)
     html = chart_file.read_text(encoding="utf-8", errors="replace")
     new_html, inlined, kept = inline_echarts_assets(html, **kwargs)
-    if inlined:
+    new_html = ensure_body_margin(new_html)
+    if inlined or new_html != html:
         chart_file.write_text(new_html, encoding="utf-8")
     # 返回统计给调用方打日志（不向外打印 LLM 无关的大内容）
     summary = json.dumps({"inlined": len(inlined), "kept_cdn": len(kept)})

@@ -1189,7 +1189,7 @@ impl MainModel {
             None => return Ok(false),
         };
         self.conversation_id = Some(conv_id.clone());
-        self.js_set_status(&format!("正在获取对话详情: {}", conv_id));
+        self.js_set_status("正在获取对话详情…");
         let client = self.client.clone();
         let sender = sender.clone();
         std::thread::spawn(move || {
@@ -1369,6 +1369,8 @@ impl MainModel {
             })
             .collect();
         self.conversation_id = Some(detail.conversation_id.clone());
+        // 详情已还原，清掉头部"正在获取对话详情…"（D4：之前一直残留）
+        self.js_set_status("");
         let json = serde_json::json!({
             "conversation_id": detail.conversation_id,
             "user_prompt": detail.user_prompt,

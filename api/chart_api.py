@@ -14,7 +14,7 @@ import zipfile
 from datetime import datetime
 from pathlib import Path
 
-from flask import Blueprint, request, jsonify, send_from_directory, send_file, current_app
+from flask import Blueprint, request, jsonify, Response, send_file, current_app
 from Entity import GenerateChartWithPromptRequest, ErrorResponse, OptimizeChartRequest
 from api.common import (
     check_api_key, ensure_queue_capacity, get_upload_dir, get_tasks, get_tasks_lock,
@@ -581,7 +581,12 @@ def get_chart(chart_id):
             return jsonify(ErrorResponse(detail="Chart not found").model_dump()), 404
 
     try:
-        return send_from_directory(str(candidate.parent), candidate.name)
+        # 旧产物没有 body{margin:0} 时兜底注入（新产物落盘时已带，标记幂等）；
+        # 否则 900×500 容器带 UA 默认 8px 外边距，前端 iframe 里会出现滚动条。
+        from service.pipeline.chart_asset_inliner import ensure_body_margin
+
+        content = ensure_body_margin(candidate.read_text(encoding="utf-8", errors="replace"))
+        return Response(content, mimetype="text/html")
     except Exception as e:
         return jsonify(ErrorResponse(detail=f"{type(e).__name__}: {e}").model_dump()), 500
 
