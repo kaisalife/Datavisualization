@@ -810,12 +810,14 @@ button:focus-visible,.conversation-item:focus-visible,.file-node:focus-visible,.
 .welcome-action:hover{border-color:var(--accent-light);background:var(--accent-bg);color:var(--accent);transform:translateY(-1px)}
 .welcome-action.primary{background:var(--accent-strong);border-color:var(--accent-strong);color:#fff;box-shadow:0 4px 14px rgba(91,141,239,.26)}
 .welcome-action.primary:hover{background:var(--accent-strong-hover);border-color:var(--accent-strong-hover);color:#fff}
-.welcome-steps{display:flex;align-items:center;justify-content:center;gap:7px;flex-wrap:wrap;font-size:11px;color:var(--text-secondary)}
+.welcome-steps{display:flex;align-items:center;justify-content:center;gap:7px;flex-wrap:wrap;font-size:12px;color:var(--text-secondary)}
 .welcome-step{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:99px;background:var(--bg-tertiary)}
 .welcome-step b{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:50%;background:var(--accent-bg);color:var(--accent);font-size:9px}
 .welcome-step-arrow{opacity:.4}
-.welcome-data-hint{font-size:11px;line-height:1.5;color:var(--text-secondary);padding:4px 11px;border-radius:99px;background:var(--bg-tertiary);transition:var(--transition)}
-.welcome-data-hint.ready{color:var(--success-text);background:rgba(82,196,26,.08)}
+.welcome-data-row{display:inline-flex;align-items:center;gap:8px;padding:4px 11px;border-radius:99px;background:var(--bg-tertiary);transition:var(--transition)}
+.welcome-data-row.ready{background:rgba(82,196,26,.08)}
+.welcome-data-row.ready #welcomeDataHint{color:var(--success-text)}
+.welcome-data-hint{font-size:11px;line-height:1.5;color:var(--text-secondary)}
 .input-source-hint{font-size:10px;line-height:1.4;color:var(--text-secondary);margin:1px 0 4px}
 .input-action-btn.attention{color:var(--accent);animation:dataPulse .9s ease 2}
 @keyframes dataPulse{0%,100%{box-shadow:0 0 0 0 rgba(91,141,239,0)}50%{box-shadow:0 0 0 5px rgba(91,141,239,.18);background:var(--accent-bg)}}

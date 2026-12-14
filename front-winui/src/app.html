@@ -3,23 +3,23 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>DataVisualServer - 数据可视化平台</title>
+<title>DataVisual - 数据可视化平台</title>
 <style>__CSS__</style>
 </head>
 <body>
 <div class="app">
   <header class="header">
-    <div class="header-logo"><div class="logo-icon">📊</div><span>DataVisualServer</span></div>
+    <div class="header-logo"><div class="logo-icon">📊</div><span>DataVisual</span></div>
     <nav class="header-tabs">
       <button class="header-tab active" id="tab-chat" onclick="switchHeaderMode('chat')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>对话</button>
-      <button class="header-tab" id="tab-code" onclick="switchHeaderMode('code')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>代码补全</button>
+      <button class="header-tab" id="tab-code" onclick="switchHeaderMode('code')" data-tip="代码补全：即将上线"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>代码补全</button>
     </nav>
     <div class="header-right">
       <button type="button" class="backend-status checking" id="backendStatus" onclick="checkBackend()" data-tip="后端连接状态，点击重新检查" aria-label="后端连接状态" aria-live="polite">
         <span class="backend-status-dot" aria-hidden="true"></span>
         <span id="backendStatusText">检查连接…</span>
       </button>
-      <span id="status-bar" style="font-size:11px;color:var(--text-secondary);margin-right:4px">就绪</span>
+      <span id="status-bar" style="font-size:11px;color:var(--text-secondary);margin-right:4px"></span>
       <button class="icon-btn" id="onboardingHelpBtn" onclick="openOnboarding()" data-tip="使用引导（可重复观看）" aria-label="打开使用引导"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 1 1 5.4 1.9c-.7.8-1.5 1.3-2.5 1.9-.6.4-.9 1-.9 1.7v.2"/><line x1="12" y1="17.5" x2="12" y2="17.6"/></svg></button>
       <button class="icon-btn" onclick="sendToRust('openChartsDir',{})" data-tip="打开图表文件夹" aria-label="打开图表文件夹"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></button>
       <button class="icon-btn" onclick="openSettings()" data-tip="设置：模型、后端地址与数据库" aria-label="设置"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
@@ -75,7 +75,7 @@
         <div class="chat-messages-inner" id="chatInner">
           <div class="welcome" id="welcomeState">
             <div class="welcome-logo">📊</div>
-            <div class="welcome-title">DataVisualServer</div>
+            <div class="welcome-title">DataVisual</div>
             <div class="welcome-desc">上传数据，描述你想要的图表，AI 会完成清洗、选图和渲染。第一次使用按下面三步走即可。</div>
             <div class="welcome-actions">
               <button type="button" class="welcome-action primary" onclick="pickDataFile()"><span aria-hidden="true">📁</span>上传数据文件</button>
@@ -95,10 +95,12 @@
               <span class="welcome-setup-text" id="welcomeSetupText">还没有启用模型，生成图表前需要先配置模型</span>
               <button type="button" class="welcome-setup-btn" id="welcomeSetupBtn" onclick="handleWelcomeSetupAction()">配置模型</button>
             </div>
-            <div class="welcome-data-hint" id="welcomeDataHint" role="status">还没有数据源 · 也可以把文件直接拖进窗口</div>
-            <button type="button" class="welcome-sample-btn" id="welcomeSampleBtn" onclick="useSampleData()">
-              <span aria-hidden="true">✨</span> 没有数据？试用示例销售数据
-            </button>
+            <div class="welcome-data-row" id="welcomeDataRow" role="status">
+              <span id="welcomeDataHint">还没有数据源 · 也可以把文件直接拖进窗口</span>
+              <button type="button" class="welcome-sample-btn" id="welcomeSampleBtn" onclick="useSampleData()">
+                <span aria-hidden="true">✨</span> 试试示例销售数据
+              </button>
+            </div>
             <div class="welcome-suggestions">
               <div class="suggestion-card" role="button" tabindex="0" onclick="useSuggestion('csv')"><div class="suggestion-icon" style="background:rgba(82,196,26,0.1)">📈</div><div class="suggestion-text"><div class="suggestion-title">CSV 趋势分析</div><div class="suggestion-desc">选 CSV 文件，按季度生成趋势折线图</div></div></div>
               <div class="suggestion-card" role="button" tabindex="0" onclick="useSuggestion('excel')"><div class="suggestion-icon" style="background:rgba(91,141,239,0.1)">📊</div><div class="suggestion-text"><div class="suggestion-title">Excel 多表对比</div><div class="suggestion-desc">可多选 Excel 文件，对比产品类别表现</div></div></div>
@@ -232,10 +234,10 @@
     </div>
     <div class="settings-body" id="settingsBody"></div>
     <div class="settings-footer">
-      <span class="settings-footer-status"><span class="settings-footer-hint" id="settingsFooterHint">模型与数据库配置即时保存；提示词与服务连接点「保存设置」</span><span class="settings-dirty-badge" id="settingsDirtyBadge" style="display:none">未保存</span></span>
+      <span class="settings-footer-status"><span class="settings-footer-hint" id="settingsFooterHint">模型与数据库配置已即时保存；提示词与服务连接需点「保存设置」</span><span class="settings-dirty-badge" id="settingsDirtyBadge" style="display:none">未保存</span></span>
       <span class="settings-footer-spacer"></span>
       <span class="settings-kbd-hint">Ctrl+S 保存</span>
-      <button class="btn btn-ghost" onclick="closeSettings()">取消</button>
+      <button class="btn btn-ghost" onclick="closeSettings()">关闭</button>
       <button class="btn btn-primary" id="settingsSaveBtn" onclick="saveSettings()">保存设置</button>
     </div>
   </div>

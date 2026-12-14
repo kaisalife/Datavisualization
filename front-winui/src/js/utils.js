@@ -733,6 +733,49 @@ function _handleDroppedFiles(fileList) {
   });
 })();
 
+// ===== 文案本地化辅助（V7/V8）=====
+// 后端下发的是 SUCCESS/FAILED 英文状态码与 ISO 时间，界面直接显示不友好。
+function statusLabel(st) {
+  const m = { success: '已完成', failed: '失败', running: '进行中', pending: '等待中', cancelled: '已取消' };
+  return m[String(st || '').toLowerCase()] || (st || '');
+}
+
+function timeLabel(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return String(iso).substring(0, 16);
+  const p = n => (n < 10 ? '0' : '') + n;
+  return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+
+// 图表类型英文名 → 中文（未知类型原样返回）
+function chartTypeLabel(t) {
+  const m = {
+    line: '折线图', bar: '柱状图', pie: '饼图', scatter: '散点图', area: '面积图',
+    histogram: '直方图', boxplot: '箱线图', heatmap: '热力图', treemap: '矩形树图',
+    gauge: '仪表盘', funnel: '漏斗图', map: '地图', sunburst: '旭日图',
+    wordcloud: '词云图', themeriver: '主题河流图', sankey: '桑基图', graph: '关系图',
+    radar: '雷达图', parallel: '平行坐标图', effectscatter: '涟漪散点图',
+    liquidfill: '水球图', tree: '树图',
+  };
+  const k = String(t || '').toLowerCase();
+  return m[k] || (t || '');
+}
+
+// 图表卡片/查看器的友好标题：资产缺标题时文件名（chart_1_20261208_170637.html）
+// 直接展示没有信息量，换成「类型 · 时间」。
+function friendlyChartTitle(item) {
+  const t = String(item.title || '');
+  if (!/^chart_[^\\/]+\.html$/i.test(t)) return t || chartTypeLabel(item.chartType) || '图表';
+  const m = t.match(/^chart_\d+_(\d{8})_(\d{6})\.html$/i);
+  const typeText = chartTypeLabel(item.chartType) || '图表';
+  if (m) {
+    const d = m[1], tm = m[2];
+    return typeText + ' · ' + (+d.slice(4, 6)) + '月' + (+d.slice(6, 8)) + '日 ' + tm.slice(0, 2) + ':' + tm.slice(2, 4);
+  }
+  return typeText + ' · ' + t.replace(/^chart_/i, '').replace(/\.html$/i, '');
+}
+
 // 后端状态探测：先切成“检查中”，避免点击后没有任何反馈。
 function checkBackend() {
   const el = document.getElementById('backendStatus');

@@ -152,8 +152,8 @@ function renderAssets() {
       '</div>';
     html += '<div class="asset-version-list">';
     group.versions.forEach(item => {
-      const title = item.title || group.title || item.chart_id;
-      const type = item.chart_type || group.chartType || '图表';
+      const title = friendlyChartTitle({ title: item.title, chartType: item.chart_type }) || group.title || item.chart_id;
+      const type = chartTypeLabel(item.chart_type) || group.chartType || '图表';
       const checked = state.assetSelectMode && selected.indexOf(item.chart_id) >= 0;
       const tip = item.optimize_prompt
         ? '优化指令：' + item.optimize_prompt

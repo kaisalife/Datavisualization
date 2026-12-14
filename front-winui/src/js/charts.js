@@ -208,7 +208,7 @@ function renderChartGrid(container, items) {
       };
       addAction('查看', '全屏查看图表', function() { openChartViewer(item); });
       addAction('优化', '基于这张图提出修改（标题/配色/TopN…），只跑优化 agent', function() {
-        setOptimizeTarget(item.chartId, item.title || item.chartId);
+        setOptimizeTarget(item.chartId, friendlyChartTitle(item));
       });
       addAction('导出', '选择文件夹导出图表 HTML', function() {
         sendToRust('exportChart', { chartId: item.chartId });
@@ -222,20 +222,22 @@ function renderChartGrid(container, items) {
     info.className = 'chart-card-info';
     const typeEl = document.createElement('div');
     typeEl.className = 'chart-card-type';
-    typeEl.textContent = item.chartType || '图表';
+    // 类型行显示中文（如「折线图 Line」），英文原码放徽章，不再重复两次同一个词
+    typeEl.textContent = chartTypeLabel(item.chartType) || item.chartType || '图表';
     const tag = document.createElement('span');
     tag.className = 'chart-type-tag';
     tag.textContent = item.chartType || '';
     typeEl.appendChild(tag);
     const titleEl = document.createElement('div');
     titleEl.className = 'chart-card-title';
-    titleEl.textContent = item.title || item.path || '';
+    titleEl.textContent = friendlyChartTitle(item);
+    titleEl.title = item.title || item.path || '';
     info.appendChild(typeEl);
     info.appendChild(titleEl);
     card.appendChild(thumb);
     card.appendChild(info);
     if (status === 'success') {
-      const cardLabel = '查看图表：' + (item.title || item.chartType || '图表');
+      const cardLabel = '查看图表：' + friendlyChartTitle(item);
       card.tabIndex = 0;
       card.setAttribute('role', 'button');
       card.setAttribute('aria-label', cardLabel);
@@ -362,12 +364,13 @@ function renderContextCards(container, cards, options) {
 // ===== Chart Viewer 全屏查看器 =====
 function openChartViewer(item) {
   state.viewerChart = item || null;
-  document.getElementById('cvTitle').textContent = item.title || item.chartType || '图表预览';
+  document.getElementById('cvTitle').textContent = friendlyChartTitle(item);
+  document.getElementById('cvTitle').title = item.title || item.path || '';
   const cvIframe = document.getElementById('cvIframe');
   const nextSrc = item.path || '';
   // 同一张图重复打开时不重新加载 1MB+ 的图表页面
   if (cvIframe.getAttribute('src') !== nextSrc) cvIframe.src = nextSrc;
-  document.getElementById('cvType').textContent = item.chartType || '-';
+  document.getElementById('cvType').textContent = (chartTypeLabel(item.chartType) || item.chartType || '-');
   document.getElementById('cvStatus').innerHTML = item.status === 'success' ? '<span style="color:var(--success)">● 生成成功</span>' : '<span style="color:var(--error)">● 失败</span>';
   document.getElementById('cvFile').textContent = item.title || item.path || '-';
   document.getElementById('cvDesc').textContent = item.desc || '';

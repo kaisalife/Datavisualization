@@ -75,7 +75,7 @@ function convItemHtml(c) {
   const st = (c.status || 'pending').toLowerCase();
   const stCls = ['success','failed','running','pending'].includes(st) ? st : 'pending';
   const icon = '📈';
-  const date = (c.createdAt || '').substring(0, 16);
+  const date = timeLabel(c.createdAt);
   const displayPrompt = typeof displayUserPrompt === 'function' ? displayUserPrompt(c.prompt) : (c.prompt || '');
   const sel = state.selectMode;
   const checked = sel && state.selectedIds && state.selectedIds.indexOf(c.id) >= 0;
@@ -91,7 +91,7 @@ function convItemHtml(c) {
     '<div class="conv-icon">' + icon + '</div>' +
     '<div class="conv-content">' +
       '<div class="conv-title">' + escHtml(displayPrompt || '(无提示词)') + '</div>' +
-      '<div class="conv-meta"><span>' + date + '</span><span class="conv-status ' + stCls + '">' + st + '</span></div>' +
+      '<div class="conv-meta"><span>' + date + '</span><span class="conv-status ' + stCls + '">' + escHtml(statusLabel(st)) + '</span></div>' +
       actions +
     '</div></div>';
 }
@@ -644,8 +644,9 @@ function updateDataSourceHints() {
     welcomeHint.textContent = ready
       ? '已添加 ' + count + ' 个数据源 · 输入需求后按 Enter 生成图表'
       : '还没有数据源 · 也可以把文件直接拖进窗口';
-    welcomeHint.classList.toggle('ready', ready);
   }
+  const dataRow = document.getElementById('welcomeDataRow');
+  if (dataRow) dataRow.classList.toggle('ready', ready);
   const sampleBtn = document.getElementById('welcomeSampleBtn');
   if (sampleBtn) sampleBtn.style.display = ready ? 'none' : 'inline-flex';
 }
