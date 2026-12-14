@@ -177,7 +177,7 @@
   </div>
 </div>
 
-<div class="chart-viewer" id="chartViewer" onclick="if(event.target===this)closeChartViewer()">
+<div class="chart-viewer" id="chartViewer">
   <div class="cv-inner">
     <div class="cv-header">
       <div class="cv-title" id="cvTitle">图表预览</div>
@@ -221,7 +221,7 @@
   </div>
 </div>
 
-<div class="text-reader-modal" id="textReaderModal" onclick="if(event.target===this)closeTextReader()" role="dialog" aria-modal="true" aria-label="文本阅读器">
+<div class="text-reader-modal" id="textReaderModal" role="dialog" aria-modal="true" aria-label="文本阅读器">
   <div class="text-reader-inner">
     <div class="text-reader-header">
       <span class="text-reader-title" id="trTitle">文本查看</span>
@@ -231,7 +231,7 @@
   </div>
 </div>
 
-<div class="settings-modal" id="settingsModal" onclick="if(event.target===this)closeSettings()">
+<div class="settings-modal" id="settingsModal">
   <div class="settings-modal-inner settings-wide" onclick="event.stopPropagation()">
     <div class="settings-header">
       <div class="settings-heading">
@@ -258,7 +258,7 @@
   </div>
 </div>
 
-<div class="settings-modal" id="skillManagerModal" onclick="if(event.target===this)closeSkillManager()">
+<div class="settings-modal" id="skillManagerModal">
   <div class="settings-modal-inner skill-manager-inner" onclick="event.stopPropagation()">
     <div class="settings-header">
       <div class="settings-heading">
@@ -342,7 +342,7 @@
   </div>
 </div>
 
-<div class="settings-modal" id="skillPickerModal" onclick="if(event.target===this)closeSkillPicker()">
+<div class="settings-modal" id="skillPickerModal">
   <div class="settings-modal-inner skill-picker-inner" onclick="event.stopPropagation()">
     <div class="settings-header">
       <div class="settings-heading">
@@ -375,7 +375,7 @@
   </div>
 </div>
 
-<div class="settings-modal" id="dataPreviewModal" onclick="if(event.target===this)closeDataPreview()">
+<div class="settings-modal" id="dataPreviewModal">
   <div class="settings-modal-inner" style="max-width:920px" onclick="event.stopPropagation()">
     <div class="settings-header"><div class="settings-title" id="dataPreviewTitle">数据预览</div><button type="button" class="modal-close" onclick="closeDataPreview()" data-tip="关闭数据预览（Esc）" aria-label="关闭数据预览">✕</button></div>
     <div class="settings-body" id="dataPreviewBody" style="overflow:auto"></div>
@@ -388,14 +388,14 @@
   </div>
 </div>
 
-<div class="db-selector-modal" id="dbSelectorModal" onclick="if(event.target===this)this.classList.remove('show')">
+<div class="db-selector-modal" id="dbSelectorModal">
   <div class="db-selector-inner" onclick="event.stopPropagation()">
     <div class="db-selector-header"><div class="settings-title" style="font-size:15px">选择数据库连接</div><button type="button" class="modal-close" onclick="document.getElementById('dbSelectorModal').classList.remove('show')" data-tip="关闭数据库选择（Esc）" aria-label="关闭数据库选择">✕</button></div>
     <div class="db-selector-body" id="dbSelectorBody"></div>
   </div>
 </div>
 
-<div class="db-selector-modal" id="apiConfigModal" onclick="if(event.target===this)this.classList.remove('show')">
+<div class="db-selector-modal" id="apiConfigModal">
   <div class="db-selector-inner" onclick="event.stopPropagation()">
     <div class="db-selector-header"><div class="settings-title" style="font-size:15px">API 数据源配置</div><button type="button" class="modal-close" onclick="document.getElementById('apiConfigModal').classList.remove('show')" data-tip="关闭 API 配置（Esc）" aria-label="关闭 API 数据源配置">✕</button></div>
     <div class="db-selector-body" style="padding:16px">
@@ -454,7 +454,7 @@
   </div>
 </div>
 
-<div class="settings-modal theme-builder-modal" id="themeBuilderModal" onclick="if(event.target===this)closeThemeBuilder()">
+<div class="settings-modal theme-builder-modal" id="themeBuilderModal">
   <div class="settings-modal-inner theme-builder-inner" role="dialog" aria-modal="true" aria-labelledby="themeBuilderTitle" onclick="event.stopPropagation()">
     <div class="settings-header">
       <div class="settings-title" id="themeBuilderTitle">自定义图表模板</div>
@@ -535,7 +535,7 @@
   </div>
 </div>
 
-<div class="settings-modal onboarding-modal" id="onboardingModal" onclick="if(event.target===this)closeOnboarding()">
+<div class="settings-modal onboarding-modal" id="onboardingModal">
   <div class="settings-modal-inner onboarding-inner" role="dialog" aria-modal="true" aria-labelledby="onboardingTitle" onclick="event.stopPropagation()">
     <div class="settings-header">
       <div>

@@ -70,6 +70,37 @@ class Session:
         return p
 
 
+def _run_axe(s: Session, args, out: Path) -> None:
+    """在当前页面状态注入并运行 axe，结果精简后落盘。"""
+    axe_src = (Path(__file__).resolve().parent / "vendor" / "axe.min.js").read_text(encoding="utf-8")
+    if s.js("(typeof window.axe) === 'object'") is not True:
+        s.call("Runtime.evaluate", expression=axe_src, returnByValue=False)
+    s.js(
+        "window.__axeResult = undefined;"
+        "window.axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa']}})"
+        ".then(function(r){window.__axeResult={passes:r.passes.length,"
+        "violations:r.violations.map(function(v){return{id:v.id,impact:v.impact,help:v.help,nodes:v.nodes.length}})}})"
+        ".catch(function(e){window.__axeResult={error:String(e)}});"
+    )
+    value = None
+    for _ in range(60):
+        time.sleep(0.5)
+        value = s.js("window.__axeResult")
+        if value:
+            break
+    if not value:
+        print("axe scan timed out")
+        return
+    if "error" in value:
+        print("axe error:", value["error"])
+        return
+    path = out / f"axe_{args.theme if args.theme != 'system' else 'system'}.json"
+    path.write_text(json.dumps(value, ensure_ascii=False, indent=2), encoding="utf-8")
+    print("axe report ->", path)
+    for v in value.get("violations", []):
+        print(f"  [{v.get('impact')}] {v.get('id')}: {v.get('help')} (x{v.get('nodes')})")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=str(Path(__file__).resolve().parents[3] / "runtime" / "ui_smoke"))
@@ -77,6 +108,8 @@ def main() -> int:
                     help="截图前切换界面主题；dark/light 各跑一次可得到双主题八屏")
     ap.add_argument("--perf", action="store_true",
                     help="运行性能基线测量（列表渲染/搜索过滤/会话打开），结果写 perf_baseline.json")
+    ap.add_argument("--axe", action="store_true",
+                    help="截图后注入 axe-core 跑无障碍扫描，报告写 axe_<theme>.json（回归基线，只防新增）")
     args = ap.parse_args()
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -120,6 +153,13 @@ def main() -> int:
         print("perf:", json.dumps(perf, ensure_ascii=False))
         print("perf baseline ->", perf_path)
 
+    # axe 在欢迎页状态跑（DOM 简单、无跨域 iframe；会话页的缩略图 iframe 会让
+    # axe 的 frame 测量长时间等待）。先回到欢迎页再扫。
+    if args.axe:
+        s.js("if (typeof clearMessages === 'function') clearMessages(); 1")
+        time.sleep(0.5)
+        _run_axe(s, args, out)
+
     results = [s.shot(out, "1_welcome")]
 
     s.js("openSettings(); 1")
@@ -142,6 +182,18 @@ def main() -> int:
 
     for p in results:
         print(p)
+
+    if args.axe:
+        axe_path = out / f"axe_{args.theme if args.theme != 'system' else 'system'}.json"
+        if axe_path.exists():
+            data = json.loads(axe_path.read_text(encoding="utf-8")) or {}
+            print("axe report (welcome state) ->", axe_path)
+            for v in data.get("violations", []):
+                print(f"  [{v.get('impact')}] {v.get('id')}: {v.get('help')} (x{v.get('nodes')})")
+
+    print("done: 对比上一轮截图检查布局/颜色/滚动条回归")
+    return 0
+
     print("done: 对比上一轮截图检查布局/颜色/滚动条回归")
     return 0
 

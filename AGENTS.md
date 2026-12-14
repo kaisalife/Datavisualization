@@ -236,6 +236,19 @@ $env:BACKEND_URL="http://localhost:5000"
 - 交互可访问性：`:focus-visible` 焦点环、`prefers-reduced-motion` 减少动画、图标按钮带 `aria-label`。
   图表卡片、建议卡片支持 Enter/Space；日志/轨迹折叠按钮用 `aria-expanded` 同步状态。
   没有前端热重载，改完 JS/CSS/HTML 必须重新 `cargo build --target x86_64-pc-windows-gnu`。
+- **前端工程约定（二期 2026-12-14）**：新代码禁止用 `innerHTML` 拼接用户数据
+  （文件名/提示词/日志/技能正文），用 `textContent`/`createElement`；新交互一律
+  `addEventListener`（`data-action` 委托），不再往 HTML 里加内联 `onclick`
+  （存量 122→迁移中，确认弹窗与动态批量栏暂保留）。设计令牌见 `app.css` 顶部：
+  字阶 7 级（12/13/14/16/20/24/32）、z-index 五层（10/100/1000/9000/10000，
+  tooltip 归 L5）、`--accent-text`/`--code-text` 等语义令牌，新样式先查令牌。
+  验证工具：`front-winui/scripts/ui_smoke.py`（四屏双主题截图 + `--perf` 基线 +
+  `--axe`）、`scripts/axe_scan.py`（axe 无障碍基线，双主题双状态）、
+  `scripts/test_pure.js`（纯函数单测，`node` 直跑）。axe 已知存量基线：
+  nested-interactive×3（卡片 role=button 内嵌真按钮，交互重构另批处理）。
+- **任务状态条（C1）**：任务进行中输入区上方常驻"阶段+累计耗时+取消"，
+  数据流复用 trace.js 的 stage 事件（`showTaskStatusBar`/`updateTaskStatusBar`/
+  `hideTaskStatusBar`），与日志面板互不影响；新终态处理记得调 `hideTaskStatusBar`。
 
 ## 打包与安装（Inno Setup）
 

@@ -125,7 +125,9 @@ function hideChatCommandMenu() {
   }
   const input = document.getElementById('prompt-input');
   if (input) {
-    input.setAttribute('aria-expanded', 'false');
+    // aria-expanded 对 textarea 不是合法属性（axe: aria-allowed-attr critical），
+    // 命令菜单的 listbox 语义由 #chatCommandMenu 自身携带
+    input.removeAttribute('aria-expanded');
     input.removeAttribute('aria-controls');
   }
 }
@@ -148,7 +150,7 @@ function _renderChatCommandMenu(items) {
   _chatCommandOpen = true;
   const input = document.getElementById('prompt-input');
   if (input) {
-    input.setAttribute('aria-expanded', 'true');
+    input.removeAttribute('aria-expanded');
     input.setAttribute('aria-controls', 'chatCommandMenu');
   }
 }

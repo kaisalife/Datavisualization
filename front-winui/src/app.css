@@ -4,6 +4,8 @@
   --text-primary:#1a1a2e;--text-secondary:#5f6b7d;--text-bright:#1a1a2e;
   --accent:#5b8def;--accent-hover:#4a7de0;--accent-bg:rgba(91,141,239,0.08);--accent-light:rgba(91,141,239,0.15);
   --accent-strong:#3d6fd6;--accent-strong-hover:#2f62c9;
+  /* accent 色的“文字专用”值：浅色=accent-strong（白/浅底 ≥4.5），暗色用亮蓝（暗底 ≥4.5） */
+  --accent-text:#3d6fd6;
   --success:#52c41a;--warning:#faad14;--error:#ff4d4f;--info:#1890ff;--purple:#9254de;--orange:#fa8c16;
   /* 状态/强调的“文字专用”色：在白/浅底上 ≥4.5:1；亮色保留给圆点、徽章底等非文字用途 */
   --success-text:#237804;--warning-text:#b45309;--error-text:#cf1322;--info-text:#0066cc;
@@ -28,6 +30,7 @@
   --text-primary:#e8eaf0;--text-secondary:#9aa5b5;--text-bright:#f5f6fa;
   --accent-bg:rgba(91,141,239,0.16);--accent-light:rgba(91,141,239,0.26);
   --success-text:#7bd88a;--warning-text:#f5c04a;--error-text:#ff9e94;--info-text:#6cb2ff;
+  --accent-text:#8db4ff;
   --code-text:#7fc2ff;--code-func-text:#ffd66e;
   --shadow-sm:0 1px 3px rgba(0,0,0,0.35);--shadow-md:0 2px 12px rgba(0,0,0,0.45);
   --shadow-chat:0 2px 16px rgba(0,0,0,0.4);--shadow-lg:0 8px 32px rgba(0,0,0,0.55);
@@ -40,6 +43,7 @@
     --text-primary:#e8eaf0;--text-secondary:#9aa5b5;--text-bright:#f5f6fa;
     --accent-bg:rgba(91,141,239,0.16);--accent-light:rgba(91,141,239,0.26);
     --success-text:#7bd88a;--warning-text:#f5c04a;--error-text:#ff9e94;--info-text:#6cb2ff;
+    --accent-text:#8db4ff;
     --code-text:#7fc2ff;--code-func-text:#ffd66e;
     --shadow-sm:0 1px 3px rgba(0,0,0,0.35);--shadow-md:0 2px 12px rgba(0,0,0,0.45);
     --shadow-chat:0 2px 16px rgba(0,0,0,0.4);--shadow-lg:0 8px 32px rgba(0,0,0,0.55);
@@ -73,7 +77,7 @@ input,textarea,select{font-family:inherit;font-size:inherit}
 .header-tabs{display:flex;gap:4px;margin-left:16px}
 .header-tab{padding:6px 14px;border-radius:20px;font-size:13px;color:var(--text-secondary);transition:var(--transition);display:flex;align-items:center;gap:6px}
 .header-tab:hover{background:var(--bg-hover);color:var(--text-primary)}
-.header-tab.active{background:var(--accent-bg);color:var(--accent);font-weight:500}
+.header-tab.active{background:var(--accent-strong);color:#fff;font-weight:500}
 .header-right{margin-left:auto;display:flex;align-items:center;gap:8px}
 .icon-btn{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--text-secondary);transition:var(--transition);flex-shrink:0}
 .icon-btn:hover{background:var(--bg-hover);color:var(--text-primary)}
@@ -87,7 +91,7 @@ input,textarea,select{font-family:inherit;font-size:inherit}
 .sidebar-tabs{display:flex;border-bottom:1px solid var(--border);flex-shrink:0}
 .sidebar-tab{position:relative;flex:1;padding:10px 6px;text-align:center;font-size:13px;color:var(--text-secondary);cursor:pointer;transition:var(--transition);border-bottom:2px solid transparent;display:flex;align-items:center;justify-content:center;gap:5px}
 .sidebar-tab:hover{color:var(--text-primary);background:var(--bg-hover)}
-.sidebar-tab.active{color:var(--accent);border-bottom-color:var(--accent);font-weight:500}
+.sidebar-tab.active{color:var(--accent-text);border-bottom-color:var(--accent-strong);font-weight:500}
 .sidebar-tab-count{display:inline-flex;align-items:center;justify-content:center;min-width:17px;height:17px;padding:0 4px;border-radius:8px;background:var(--accent-bg);color:var(--accent);font-size:12px;font-weight:600;line-height:1}
 .tab-panel{display:none;flex:1;flex-direction:column;overflow:hidden}.tab-panel.active{display:flex}
 
@@ -251,7 +255,7 @@ textarea.api-input{resize:vertical;font-family:monospace}
 .badge-failed{background:rgba(255,77,79,0.15);color:var(--error-text)}
 .chart-card-info{padding:8px 10px}
 .chart-card-type{font-size:13px;font-weight:600;color:var(--text-primary);display:flex;align-items:center;gap:6px}
-.chart-type-tag{padding:2px 6px;border-radius:3px;font-size:12px;font-weight:600;background:var(--accent-bg);color:var(--accent)}
+.chart-type-tag{padding:2px 6px;border-radius:3px;font-size:12px;font-weight:600;background:var(--accent-strong);color:#fff}
 .chart-card-title{font-size:12px;color:var(--text-secondary);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 .context-panel{margin-top:8px;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg-secondary)}
@@ -417,7 +421,7 @@ textarea.api-input{resize:vertical;font-family:monospace}
 .mode-chips{display:flex;flex-wrap:wrap;gap:6px;flex-shrink:0}
 .mode-chip{padding:2px 10px;border-radius:12px;font-size:12px;cursor:pointer;transition:var(--transition);border:1px solid transparent;white-space:nowrap}
 .mode-chip:hover{background:var(--bg-hover)}
-.mode-chip.active{background:var(--accent-bg);color:var(--accent);border-color:var(--accent-light)}
+.mode-chip.active{background:var(--accent-strong);color:#fff;border-color:var(--accent-strong)}
 .mode-select{padding:2px 22px 2px 10px;border-radius:12px;font-size:12px;color:var(--text-secondary);background:var(--bg-tertiary);border:1px solid var(--border);outline:none;cursor:pointer;max-width:110px}
 .mode-select:hover{background:var(--bg-hover);color:var(--text-primary)}
 .mode-select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -950,7 +954,7 @@ button:focus-visible,.conversation-item:focus-visible,.file-node:focus-visible,.
 .welcome-setup-text{flex:1;min-width:0}
 .welcome-setup-btn{flex-shrink:0;padding:4px 10px;border-radius:6px;background:var(--accent-strong);color:#fff;font-size:12px;font-weight:600;transition:var(--transition)}
 .welcome-setup-btn:hover{background:var(--accent-strong-hover)}
-.welcome-sample-btn{display:inline-flex;align-items:center;gap:4px;margin-top:8px;padding:4px 10px;border:1px dashed var(--border);border-radius:99px;background:var(--bg-secondary);color:var(--accent);font-size:12px;transition:var(--transition)}
+.welcome-sample-btn{display:inline-flex;align-items:center;gap:4px;margin-top:8px;padding:4px 10px;border:1px dashed var(--border);border-radius:99px;background:var(--bg-secondary);color:var(--accent-text);font-size:12px;transition:var(--transition)}
 .welcome-sample-btn:hover{border-color:var(--accent);background:var(--accent-bg)}
 
 @media(max-width:1099px){.backend-status{padding:5px;width:24px;height:24px;justify-content:center}.backend-status #backendStatusText{display:none}}

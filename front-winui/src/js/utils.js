@@ -345,6 +345,31 @@ function _onOverlayHidden(el) {
   });
 })();
 
+// 遮罩点击关闭（F2 第一批）：原先分散在 HTML 里的
+// onclick="if(event.target===this)closeXxx()" 统一收敛到这里。
+// onboarding（引导必须走完）与 confirm/prompt（有专门确认逻辑）不在此列。
+const _OVERLAY_MASK_CLOSE = [
+  ['chartViewer', 'closeChartViewer'],
+  ['textReaderModal', 'closeTextReader'],
+  ['settingsModal', 'closeSettings'],
+  ['skillManagerModal', 'closeSkillManager'],
+  ['skillPickerModal', 'closeSkillPicker'],
+  ['dataPreviewModal', 'closeDataPreview'],
+  ['themeBuilderModal', 'closeThemeBuilder'],
+  ['onboardingModal', 'closeOnboarding'],
+  ['dbSelectorModal', null], // 无专门关闭函数：直接移除 show
+];
+_OVERLAY_MASK_CLOSE.forEach(function(pair) {
+  const el = document.getElementById(pair[0]);
+  if (!el) return;
+  el.addEventListener('click', function(ev) {
+    if (ev.target !== el) return;
+    const name = pair[1];
+    if (name && typeof window[name] === 'function') window[name]();
+    else el.classList.remove('show');
+  });
+});
+
 function _topmostOverlayEl() {
   const top = _overlayStackTop();
   if (top) return top;
