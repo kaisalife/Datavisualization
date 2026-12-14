@@ -284,8 +284,71 @@ function acceptPromptDialog() {
 
 function cancelPromptDialog() { settlePromptDialog(null); }
 
+// ===== 浮层统一管理（MutationObserver 驱动，零侵入） =====
+// 12 个浮层根的 .show 开关散落在各模块；这里监听 class 变化统一做三件事：
+// 维护打开栈（Esc 关最上层）、打开时把焦点移入浮层、关闭时把焦点还给触发元素，
+// 并给背景 .app 设 inert。所有新浮层只要用 classList.toggle('show') 即自动纳入。
+const _OVERLAY_IDS = ['confirmModal', 'promptModal', 'onboardingModal', 'themeBuilderModal', 'skillPickerModal', 'skillManagerModal', 'chartViewer', 'dataPreviewModal', 'textReaderModal', 'settingsModal', 'dbSelectorModal', 'apiConfigModal'];
+const _overlayStack = []; // [{el, trigger}]
+
+function _overlayStackTop() {
+  return _overlayStack.length ? _overlayStack[_overlayStack.length - 1].el : null;
+}
+
+function _updateAppInert() {
+  const app = document.querySelector('.app');
+  if (app) app.inert = _overlayStack.length > 0;
+}
+
+function _onOverlayShown(el) {
+  if (_overlayStack.some(e => e.el === el)) return;
+  const trigger = (document.activeElement && !el.contains(document.activeElement)) ? document.activeElement : null;
+  _overlayStack.push({ el, trigger });
+  el.setAttribute('aria-modal', 'true');
+  if (!el.getAttribute('role')) el.setAttribute('role', 'dialog');
+  _updateAppInert();
+  // 调用方可能自己聚焦（如编辑器输入框）；延迟检查，仅当浮层内仍无焦点时移入
+  setTimeout(function() {
+    if (!el.classList.contains('show')) return;
+    if (el.contains(document.activeElement)) return;
+    const items = _focusableIn(el);
+    (items[0] || el).focus();
+  }, 60);
+}
+
+function _onOverlayHidden(el) {
+  const i = _overlayStack.findIndex(e => e.el === el);
+  const trigger = i !== -1 ? _overlayStack[i].trigger : null;
+  if (i !== -1) _overlayStack.splice(i, 1);
+  _updateAppInert();
+  // 调用方常自带焦点还原（restoreOverlayFocus 等）；仅在当前无焦点时归还
+  setTimeout(function() {
+    const ae = document.activeElement;
+    if ((!ae || ae === document.body) && trigger && trigger.isConnected && typeof trigger.focus === 'function') trigger.focus();
+  }, 0);
+}
+
+(function() {
+  const targets = _OVERLAY_IDS.map(id => document.getElementById(id)).filter(Boolean);
+  const obs = new MutationObserver(function(muts) {
+    muts.forEach(function(m) {
+      const el = m.target;
+      const shown = el.classList.contains('show');
+      const was = (m.oldValue || '').split(' ').indexOf('show') !== -1;
+      if (shown && !was) _onOverlayShown(el);
+      else if (!shown && was) _onOverlayHidden(el);
+    });
+  });
+  targets.forEach(function(el) {
+    obs.observe(el, { attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+    if (el.classList.contains('show')) _onOverlayShown(el);
+  });
+})();
+
 function _topmostOverlayEl() {
-  const ids = ['confirmModal', 'promptModal', 'onboardingModal', 'themeBuilderModal', 'skillPickerModal', 'skillManagerModal', 'chartViewer', 'dataPreviewModal', 'settingsModal', 'dbSelectorModal', 'apiConfigModal'];
+  const top = _overlayStackTop();
+  if (top) return top;
+  const ids = ['confirmModal', 'promptModal', 'onboardingModal', 'themeBuilderModal', 'skillPickerModal', 'skillManagerModal', 'chartViewer', 'dataPreviewModal', 'settingsModal', 'dbSelectorModal', 'apiConfigModal', 'textReaderModal'];
   for (const id of ids) {
     const el = document.getElementById(id);
     if (!el) continue;
@@ -318,6 +381,7 @@ function closeTopmostOverlay() {
   if (_overlayVisible('skillManagerModal') && typeof closeSkillManager === 'function') return closeSkillManager(), true;
   if (_overlayVisible('chartViewer') && typeof closeChartViewer === 'function') return closeChartViewer(), true;
   if (_overlayVisible('dataPreviewModal') && typeof closeDataPreview === 'function') return closeDataPreview(), true;
+  if (_overlayVisible('textReaderModal') && typeof closeTextReader === 'function') return closeTextReader(), true;
   if (_overlayVisible('settingsModal') && typeof closeSettings === 'function') return closeSettings(), true;
   if (_overlayVisible('dbSelectorModal')) return document.getElementById('dbSelectorModal').classList.remove('show'), true;
   if (_overlayVisible('apiConfigModal')) return document.getElementById('apiConfigModal').classList.remove('show'), true;
