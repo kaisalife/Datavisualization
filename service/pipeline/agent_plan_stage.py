@@ -131,6 +131,27 @@ def _persist_plans(plans: list, output_folder: Path, agent_logs: list) -> None:
     agent_logs.append(f"📋 plan 层规划 {len(plans)} 个图表（已校验）")
 
 
+def _prompt_hits_scenario(user_prompt: str) -> bool:
+    """提示词是否命中场景技能的用户关键词（命中则不走快速规划路径）。
+
+    require_keywords 的技能把 user_keywords 当硬门槛——用户点名了这些
+    词汇意味着需要技能正文支撑，单次调用的快速规划路径不该跳过它们。
+    """
+    text = str(user_prompt or "")
+    if not text.strip():
+        return False
+    try:
+        from service.skills import get_skill_registry
+
+        for skill in get_skill_registry().skills:
+            for keyword in _keyword_list(skill.metadata.get("user_keywords")):
+                if keyword and keyword in text:
+                    return True
+    except Exception:
+        return True  # 判断不了时按复杂请求处理，回到完整工具循环
+    return False
+
+
 # ---------------------------------------------------------------- 主路径
 async def run_plan_stage(
     chat,
@@ -177,6 +198,26 @@ async def run_plan_stage(
     plan_target = requested_chart_count(model_.user_prompt)
     if plan_target is not None:
         agent_logs.append(f"🎯 plan 目标数量: {plan_target}")
+
+    # 快速规划（批次 5-G）：系列少、请求简单（无场景词、无硬数量）时先走
+    # 单次调用路径，省掉工具循环的 1–2 轮往返；无产出或 PLAN_FAST_PATH=0
+    # 时回到完整 agent 会话路径。
+    from service.runtime.utils import get_env_int
+
+    if (
+        get_env_int("PLAN_FAST_PATH", 1) == 1
+        and plan_target is None
+        and len(catalog.series) <= 3
+        and not _prompt_hits_scenario(model_.user_prompt)
+    ):
+        agent_logs.append("⚡ 快速规划路径（单次调用）")
+        fast_plans = await _legacy_plan_via_prompt(chat, model_, profile, catalog, agent_logs)
+        fast_plans = diversify_plans(fast_plans, catalog, model_.user_prompt, agent_logs)
+        if fast_plans:
+            _persist_plans(fast_plans, output_folder, agent_logs)
+            return fast_plans
+        agent_logs.append("↩️ 快速规划无产出，回到 agent 会话路径")
+
     workflow_steps = _plan_workflow_steps(catalog)
     plan_prompt_vars = {
         "user_prompt": model_.user_prompt,

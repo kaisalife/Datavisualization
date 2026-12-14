@@ -278,6 +278,79 @@ def rerun_chart_code():
         return jsonify(ErrorResponse(detail=f"{type(e).__name__}: {e}").model_dump()), 500
 
 
+@chart_bp.route("/recipes/apply", methods=["POST"])
+@monitor_response("chart_api:apply_recipe")
+def apply_recipe():
+    """图表配方复用（批次 5-H）：用新数据重出既有图表（无 LLM）。
+
+    表单字段：
+    - chart_id: 被复用的图表 HTML 文件名（资产登记记录）
+    - files: 一个或多个新数据文件（与原图相同结构的表）
+
+    新数据走完整接入链（含清洗/拆分），按原 series 名匹配后做列引用校验，
+    缺列直接 400 并列出缺失列名；通过后沙箱重执行并登记为新版本。
+    """
+    auth_error = check_api_key()
+    if auth_error:
+        return auth_error
+
+    try:
+        prune_tasks()
+    except Exception as e:
+        logger.warning("task_prune_failed", error=str(e), error_type=type(e).__name__)
+
+    try:
+        chart_id = (request.form.get("chart_id") or "").strip()
+        if not chart_id or "/" in chart_id or "\\" in chart_id or ".." in chart_id:
+            return jsonify(ErrorResponse(detail="Invalid chart ID").model_dump()), 400
+
+        saved_paths = []
+        for f in request.files.getlist("files"):
+            if not f or not f.filename:
+                continue
+            original_name = Path(f.filename).name
+            if not original_name:
+                continue
+            save_path = get_upload_dir() / f"{uuid.uuid4().hex}_{original_name}"
+            f.save(str(save_path))
+            saved_paths.append(str(save_path))
+        if not saved_paths:
+            return jsonify(ErrorResponse(detail="必须提供新数据文件（files）").model_dump()), 400
+
+        from service.runtime.chart_assets import find_asset_by_chart_id
+
+        asset = find_asset_by_chart_id(chart_id)
+        if asset is None:
+            return jsonify(ErrorResponse(detail=f"未找到图表资产: {chart_id}").model_dump()), 404
+        if not asset.get("code_path") or not asset.get("data_path"):
+            return jsonify(ErrorResponse(detail="该图表缺少生成代码或数据副本，无法复用配方").model_dump()), 400
+
+        capacity_error = ensure_queue_capacity()
+        if capacity_error:
+            return capacity_error
+        task_id = uuid.uuid4().hex
+        conversation_id = create_conversation(
+            user_prompt=f"[配方复用 {chart_id}] 用新数据重新生成该图表",
+            viz_mode="recipe",
+            task_id=task_id,
+        )
+        with get_tasks_lock():
+            get_tasks()[task_id] = {
+                "status": "pending", "result": None, "error": None,
+                "raw": None, "created_at": datetime.now().isoformat(),
+            }
+
+        app = current_app._get_current_object()
+        get_executor().submit(
+            _run_apply_recipe_in_executor, app, task_id, chart_id, saved_paths, conversation_id
+        )
+
+        return jsonify({"task_id": task_id, "status": "pending", "conversation_id": conversation_id}), 202
+
+    except Exception as e:
+        return jsonify(ErrorResponse(detail=f"{type(e).__name__}: {e}").model_dump()), 500
+
+
 @chart_bp.route("/task-assets/<task_id>", methods=["GET"])
 @monitor_response("chart_api:task_assets")
 def task_assets(task_id):

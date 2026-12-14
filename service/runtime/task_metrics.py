@@ -44,6 +44,7 @@ def record_task_metrics(
     charts: int = 0,
     failed_plans: int = 0,
     stages: list[dict] | None = None,
+    quality: dict | None = None,
 ) -> None:
     """追加一条任务指标（失败只写日志，不影响任务状态）。"""
     now = time.time()
@@ -54,6 +55,7 @@ def record_task_metrics(
         "duration_s": round(float(duration_s), 2),
         "charts": int(charts or 0),
         "failed_plans": int(failed_plans or 0),
+        "quality": quality or {},
         "stages": [
             {
                 "name": str(stage.get("name") or ""),
