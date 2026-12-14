@@ -264,6 +264,7 @@ function contextKindMeta(kind) {
     plan: { icon: '🧭', label: '计划' },
     workflow: { icon: '🔁', label: '工作流' },
     validation: { icon: '✅', label: '校验' },
+    insight: { icon: '💡', label: '数据解读' },
     artifact: { icon: '📁', label: '产物' },
   };
   return map[kind] || { icon: '•', label: '信息' };

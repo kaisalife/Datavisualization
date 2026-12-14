@@ -311,6 +311,55 @@ def _artifact_card(successful_charts: list, failed_plans: list) -> dict:
     )
 
 
+def _insight_card(successful_charts: list) -> dict | None:
+    """数据解读卡：事实要点 + 口径 + 数值核对结果（确定性，不调 LLM）。"""
+    from service.pipeline.chart_reconcile import contract_text
+
+    items: list[str] = []
+    has_unmatched = False
+    for item in successful_charts or []:
+        if not isinstance(item, dict):
+            continue
+        plan = item.get("plan") or {}
+        title = _as_text(plan_get(plan, "plan_name", "")) or "图表"
+        generation = item.get("generation") or {}
+        data = {}
+        if isinstance(generation, dict):
+            validation = generation.get("validation") or {}
+            if isinstance(validation, dict):
+                data = validation.get("data") or {}
+        if not isinstance(data, dict):
+            continue
+        insight = data.get("insight") if isinstance(data.get("insight"), dict) else {}
+        rec = data.get("reconcile") if isinstance(data.get("reconcile"), dict) else {}
+        facts = [str(f) for f in (insight.get("facts") or []) if str(f).strip()]
+        parts = facts[:3]
+        if isinstance(rec, dict):
+            status = str(rec.get("status") or "")
+            points = int(rec.get("points") or 0)
+            matched = int(rec.get("matched") or 0)
+            ctext = contract_text(rec.get("contract"))
+            if status == "matched" and points:
+                head = f"口径：{ctext}" if ctext else "口径核对"
+                parts.append(f"{head}，{matched}/{points} 点一致")
+            elif status == "partial" and points:
+                parts.append(f"口径核对部分一致（{matched}/{points} 点，含筛选/换算属正常）")
+            elif status == "unmatched":
+                has_unmatched = True
+                parts.append("⚠ 数值核对未通过，请核对取数与聚合口径")
+        if not parts:
+            continue
+        items.append(f"{title}：" + "；".join(parts))
+    if not items:
+        return None
+    return _card(
+        "insight", "insight", "数据解读",
+        text="基于图表数据自动提取的事实要点" if not has_unmatched else "存在未通过数值核对的图表",
+        items=items,
+        status="warning" if has_unmatched else "info",
+    )
+
+
 def build_context_cards(
     user_prompt: str,
     profile=None,
@@ -336,6 +385,9 @@ def build_context_cards(
     validation = _validation_card(plans)
     if validation is not None:
         cards.append(validation)
+    insight = _insight_card(successful_charts)
+    if insight is not None:
+        cards.append(insight)
     cards.append(_artifact_card(successful_charts, failed_plans))
     return cards
 

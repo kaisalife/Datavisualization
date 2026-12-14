@@ -62,6 +62,16 @@ try:
         _summarize_chart_options = None
         print(f"[chart_sandbox header] chart data check skipped: {_de}")
 
+    try:
+        from service.pipeline.chart_reconcile import (
+            reconcile_chart_options as _reconcile_chart_options,
+        )
+        from service.pipeline.chart_insight import insight_facts as _insight_facts
+    except Exception as _re:
+        _reconcile_chart_options = None
+        _insight_facts = None
+        print(f"[chart_sandbox header] reconcile/insight skipped: {_re}")
+
     _orig_render = _PyBase.render
 
     def _patched_render(self, *args, **kwargs):
@@ -71,12 +81,29 @@ try:
                 _polish_chart(self, template=_os.environ.get("CHART_TEMPLATE", "business"))
             except Exception as _e:
                 print(f"[chart_sandbox header] chart polish failed: {_e}")
+        _stats = None
         if _summarize_chart_options is not None:
             try:
                 _stats = _summarize_chart_options(getattr(self, "options", {}))
-                print(_STATS_PREFIX + _json.dumps(_stats, ensure_ascii=False))
             except Exception as _e:
                 print(f"[chart_sandbox header] chart data summary failed: {_e}")
+        if _stats is not None and _reconcile_chart_options is not None:
+            # 数值核对 + 事实洞察：只用注入的 df 与渲染结果，无 LLM 调用
+            try:
+                _df = globals().get("df")
+                if _df is not None:
+                    _opts = getattr(self, "options", {})
+                    _rec = _reconcile_chart_options(_opts, _df)
+                    if _rec:
+                        _stats["reconcile"] = _rec
+                    if _insight_facts is not None:
+                        _ins = _insight_facts(_opts, _df, _rec)
+                        if _ins:
+                            _stats["insight"] = _ins
+            except Exception as _e:
+                print(f"[chart_sandbox header] reconcile failed: {_e}")
+        if _stats is not None:
+            print(_STATS_PREFIX + _json.dumps(_stats, ensure_ascii=False))
         target = _Path(_CHART_OUTPUT_DIR) / _CHART_OUTPUT_NAME
         # 丢弃 path 参数，统一改写为目标路径
         if args:
