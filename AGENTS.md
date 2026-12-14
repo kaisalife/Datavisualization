@@ -249,6 +249,38 @@ $env:BACKEND_URL="http://localhost:5000"
 - **任务状态条（C1）**：任务进行中输入区上方常驻"阶段+累计耗时+取消"，
   数据流复用 trace.js 的 stage 事件（`showTaskStatusBar`/`updateTaskStatusBar`/
   `hideTaskStatusBar`），与日志面板互不影响；新终态处理记得调 `hideTaskStatusBar`。
+- **首图先出（2026-12-14）**：单张图完成即经任务 WS 推 `chart_ready`
+  （`agent_pipeline.execute_plans_concurrently` → `notify_task_complete`），
+  Rust `connect_websocket_blocking` 对未知消息先按 `type: chart_ready` 回调
+  （旧后端兼容），JS `onChartReady` 预渲染进任务消息 `.task-charts`，
+  `completeTask` 会清掉预览容器。**注意：应用页是 data: 来源，WebView2 下
+  父→子 iframe 的 postMessage 不可达**——图表页取图走 URL 参数通道
+  （`?dvs-export=<token>` → 钩子禁动画取图后 fetch 回同源
+  `/api/export/collect`，前端轮询读后即删），不要给图表页加跨 iframe 消息依赖。
+- **数值核对与洞察（2026-12-14）**：`chart_reconcile.py` 在沙箱渲染钩子里
+  把图上数据点与注入 df 逐点比对并反推口径（contract），默认只警告、
+  `RECONCILE_STRICT=1` 才进 debug；`chart_insight.py` 生成事实要点；
+  两者并入 `__CHART_DATA_STATS__` 的 `reconcile`/`insight` 键，
+  上下文卡片自动多出"数据解读"卡。图表 HTML 的 `</body>` 有两处
+  （toolbox JS 模板含字面量），注入钩子必须用 `rfind` 定位。
+- **数据清洗引擎（2026-12-14）**：`service/data_cleaning/`（quality/rules/
+  applier/proposer），规则是结构化 JSON（不用 eval）；`ingest(..., clean_rules=)`
+  在拆 series 前应用，规则与日志落盘 `<session>/clean_rules.json`/
+  `clean_log.json`，raw 表先于清洗保存可对照；`/api/data-profile` 收
+  `clean_rules` 返回 `quality`/`clean_log`，`/api/data-clean/suggest` 给
+  两档建议（auto 零风险 / confirm 需勾选）；生成请求模型带 `clean_rules`。
+  测试桩注意：`_assemble_profile`/`ingest` 的 fake 多了一个 `clean_rules` 参数。
+- **导出（2026-12-14）**：`service/export/docx_writer.py` 零依赖 OOXML；
+  `POST /api/export/docx` 收前端 dataURL 组报告；`/api/export/collect`
+  是取图中转（token 即凭证、读后即删、TTL 120s、不挂鉴权）；
+  Rust `saveExportImages`/`exportReport` 两个桥接 action。
+- **保底出图与快速规划（2026-12-14）**：`template_render.py` 在 LLM 链路
+  耗尽时按 plan 画基础图（Area 用 Line 渲染——pyecharts 没有 Area 类），
+  带 `CHART_FALLBACK_TEMPLATE` 警告；`run_plan_stage` 快速路径
+  （系列 ≤3 且无场景词且无硬数量 → `_legacy_plan_via_prompt` 单次调用，
+  `PLAN_FAST_PATH=0` 关闭，场景词判定走技能 `user_keywords`）。
+  `POST /api/recipes/apply` 用新数据重出既有图表（列引用 AST 校验 +
+  按列集合相似度匹配新系列）。
 
 ## 打包与安装（Inno Setup）
 
